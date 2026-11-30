@@ -42,6 +42,9 @@ public class GameScreen extends ScreenAdapter {
 
         world  = new GameWorld();
         player = new Player(100, world.getGroundY() + GameWorld.PLATFORM_HEIGHT);
+
+        // Start playing the background theme
+        game.getAudioManager().playMusic("audio/music/phase1.mp3", true);
     }
 
     @Override

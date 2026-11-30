@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.world.GameWorld;
 
 // Sementara menggunakan kotak sebagai karakter
@@ -250,6 +251,9 @@ public class Player {
                 facingRight = wallJumpDir > 0;
                 grounded = false;
                 jumpBufferTimer = 0;
+
+                // Play wall jump SFX only on wall jump
+                AudioManager.getInstance().playSound("audio/sfx/wall_jump.mp3");
             }
         }
 
