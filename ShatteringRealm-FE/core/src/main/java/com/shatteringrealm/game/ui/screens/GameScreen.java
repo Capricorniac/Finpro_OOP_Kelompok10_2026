@@ -18,7 +18,11 @@ import com.shatteringrealm.game.ShatteringRealmGame;
 import com.shatteringrealm.game.commands.Command;
 import com.shatteringrealm.game.commands.InputHandler;
 import com.shatteringrealm.game.entities.CombatTarget;
+import com.shatteringrealm.game.entities.HealthOrb;
 import com.shatteringrealm.game.entities.bosses.BattleshipPart;
+import com.shatteringrealm.game.entities.enemies.Enemy;
+import com.shatteringrealm.game.entities.hazards.ExplosiveBarrel;
+import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.systems.Difficulty;
@@ -27,18 +31,22 @@ import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.systems.WeaponFactory;
 import com.shatteringrealm.game.ui.FloatingDamageText;
 import com.shatteringrealm.game.weapons.DualBladesWeapon;
+import com.shatteringrealm.game.weapons.WarAxeWeapon;
 import com.shatteringrealm.game.weapons.Weapon;
 import com.shatteringrealm.game.weapons.WeaponType;
 import com.shatteringrealm.game.world.GameWorld;
 import com.shatteringrealm.game.world.levels.BattleshipBossWorld;
 import com.shatteringrealm.game.world.levels.TrainingRoomWorld;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Main gameplay screen supporting both the Training Room (with Weapon Selection
- * pedestals &amp; Portal) and the Land Battleship Boss Level, plus keyboard-only
- * Pause and Portal Difficulty Selection modals.
+ * Main gameplay screen handling the Training Room, Land Battleship Boss Level,
+ * bullet-hell combat, War Axe perfect parry feedback, Boss Arena camera lock,
+ * HUD, Pause menu, Difficulty Selection, Stage Clear, and Game Over overlays.
  */
 public class GameScreen extends ScreenAdapter {
 
@@ -51,10 +59,22 @@ public class GameScreen extends ScreenAdapter {
         NONE,
         PAUSE,
         DIFFICULTY_SELECT,
-        STAGE_CLEAR
+        STAGE_CLEAR,
+        GAME_OVER
     }
 
-    // Virtual world & UI dimensions
+    private static class BlastVisual {
+        final float x, y, maxRadius;
+        float elapsed = 0f;
+        final float duration = 0.28f;
+
+        BlastVisual(float x, float y, float maxRadius) {
+            this.x = x;
+            this.y = y;
+            this.maxRadius = maxRadius;
+        }
+    }
+
     public static final float WORLD_WIDTH  = 480f;
     public static final float WORLD_HEIGHT = 270f;
     private static final float UI_WIDTH  = 1280f;
@@ -63,6 +83,7 @@ public class GameScreen extends ScreenAdapter {
     private static final String[] PAUSE_OPTIONS = { "Play", "Exit" };
     private static final String[] DIFFICULTY_OPTIONS = { "Easy", "Normal", "Hard", "Cancel" };
     private static final String[] CLEAR_OPTIONS = { "Return to Training Room", "Return to Title Screen" };
+    private static final String[] GAME_OVER_OPTIONS = { "Return to Training Room", "Return to Title Screen" };
 
     private final ShatteringRealmGame game;
     private final LevelType levelType;
@@ -89,6 +110,7 @@ public class GameScreen extends ScreenAdapter {
     private boolean wasMeleeAttacking = false;
     private int lastComboStep = -1;
     private final Set<CombatTarget> currentSwingHits = new HashSet<>();
+    private final List<BlastVisual> activeBlasts = new ArrayList<>();
 
     // Overlay modal state
     private OverlayState overlayState = OverlayState.NONE;
@@ -128,7 +150,7 @@ public class GameScreen extends ScreenAdapter {
             player.equipWeapon(WeaponFactory.createWeapon(startingWeapon));
         }
 
-        projectileManager = new ProjectileManager();
+        projectileManager = new ProjectileManager(64);
         inputHandler = new InputHandler();
 
         updateCamera(1f);
@@ -155,6 +177,8 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.setProjectionMatrix(worldCamera.combined);
         world.renderBackground(shapeRenderer, worldCamera.position.x, worldCamera.position.y, WORLD_WIDTH, WORLD_HEIGHT);
         world.render(shapeRenderer);
+        world.renderTelegraphs(shapeRenderer);
+        renderBlastVisuals();
         player.render(shapeRenderer);
         projectileManager.renderDebug(shapeRenderer);
 
@@ -254,6 +278,20 @@ public class GameScreen extends ScreenAdapter {
                     return true;
                 }
             }
+            case GAME_OVER -> {
+                if (up) menuIndex = (menuIndex - 1 + GAME_OVER_OPTIONS.length) % GAME_OVER_OPTIONS.length;
+                if (down) menuIndex = (menuIndex + 1) % GAME_OVER_OPTIONS.length;
+                if (confirm) {
+                    if (menuIndex == 0) {
+                        // Fresh roguelike reset back to Training Room
+                        game.setScreen(new GameScreen(game, LevelType.TRAINING_ROOM, null));
+                    } else {
+                        game.setScreen(new TitleScreen(game));
+                    }
+                    dispose();
+                    return true;
+                }
+            }
             default -> {}
         }
         return false;
@@ -280,16 +318,64 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void updateGameplay(float dt) {
+        // 1. Update world (moving platforms compute dx/dy first!)
+        world.update(dt);
+
+        // 2. Update player & weapon combat
         player.update(dt, world);
         projectileManager.update(dt, world);
         player.updateWeaponCombat(projectileManager);
-        world.update(dt);
-        floatingText.update(dt);
 
+        if (player.getWeapon() instanceof WarAxeWeapon axe) {
+            for (WarAxeWeapon.ParryEvent ev : axe.consumeParryEvents()) {
+                if (ev.perfect) {
+                    floatingText.spawn(ev.x, ev.y + 10f, "PERFECT PARRY!", Color.GOLD);
+                } else {
+                    floatingText.spawn(ev.x, ev.y + 10f, "DEFLECT", Color.LIGHT_GRAY);
+                }
+            }
+        }
+
+        // 3. Update Enemies & Kamikaze death bursts
+        for (Enemy enemy : world.getEnemies()) {
+            if (enemy.isActive()) {
+                enemy.updateAI(dt, player, projectileManager);
+            }
+            if (enemy.consumePendingDeathBurst()) {
+                enemy.spawnDeathBurst(projectileManager);
+            }
+        }
+
+        // 4. Update Boss Arena cycle & Phase 2 Bridge
+        if (world instanceof BattleshipBossWorld bossWorld) {
+            bossWorld.updateBossEncounter(dt, player, projectileManager, GameSettings.getInstance().getDifficulty());
+        }
+
+        // 5. Resolve player weapon/projectile hits vs targets & barrel explosions
         resolveCombatHits();
+
+        // 6. Resolve enemy bullets, hazards, enemy melee, and health orbs vs player
+        resolvePlayerDamageAndPickups();
+
+        // 7. Update floating text & blast visuals
+        floatingText.update(dt);
+        Iterator<BlastVisual> blastIt = activeBlasts.iterator();
+        while (blastIt.hasNext()) {
+            BlastVisual bv = blastIt.next();
+            bv.elapsed += dt;
+            if (bv.elapsed >= bv.duration) {
+                blastIt.remove();
+            }
+        }
+
+        // 8. Update camera (locks to fixed screen in Boss Arena)
         updateCamera(Math.min(1f, dt * 10f));
 
-        if (world instanceof BattleshipBossWorld bossWorld && bossWorld.isBossDefeated()) {
+        // 9. Check Game Over / Stage Clear
+        if (player.isDead()) {
+            overlayState = OverlayState.GAME_OVER;
+            menuIndex = 0;
+        } else if (world instanceof BattleshipBossWorld bossWorld && bossWorld.isBossDefeated()) {
             overlayState = OverlayState.STAGE_CLEAR;
             menuIndex = 0;
         }
@@ -298,7 +384,7 @@ public class GameScreen extends ScreenAdapter {
     private void resolveCombatHits() {
         Weapon weapon = player.getWeapon();
 
-        // 1. Melee weapon hitbox resolution
+        // Melee weapon hitbox resolution
         if (weapon != null) {
             boolean attacking = weapon.isAttacking();
             int comboStep = (weapon instanceof DualBladesWeapon dual) ? dual.getComboStep() : -1;
@@ -329,7 +415,7 @@ public class GameScreen extends ScreenAdapter {
             currentSwingHits.clear();
         }
 
-        // 2. Player projectile hitbox resolution
+        // Player (and parried) projectile hitbox resolution
         for (Projectile proj : projectileManager.getActiveProjectiles()) {
             if (!proj.isActive() || !proj.isFromPlayer() || proj.isStuck()) continue;
 
@@ -342,6 +428,9 @@ public class GameScreen extends ScreenAdapter {
                 }
             }
         }
+
+        // Handle destroyed Kamikaze bots, Explosive Barrels, and Ordnance Crates
+        processDestroyedSideEffects();
     }
 
     private void applyHitToTarget(CombatTarget target, int damage) {
@@ -360,18 +449,139 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
-    private void updateCamera(float lerp) {
-        float minX = WORLD_WIDTH / 2f;
-        float maxX = Math.max(minX, world.getWorldWidth() - WORLD_WIDTH / 2f);
-        float targetX = Math.max(minX, Math.min(player.getX(), maxX));
+    private void processDestroyedSideEffects() {
+        boolean triggeredExplosion;
+        do {
+            triggeredExplosion = false;
+            for (CombatTarget target : world.getCombatTargets()) {
+                if (target instanceof ExplosiveBarrel barrel) {
+                    if (barrel.consumePendingDropOrb()) {
+                        world.spawnHealthOrb(barrel.getCenterX() - HealthOrb.SIZE / 2f,
+                            barrel.getY() + 4f, ExplosiveBarrel.ORB_HEAL_AMOUNT);
+                    }
+                    if (barrel.consumePendingExplosion()) {
+                        triggeredExplosion = true;
+                        triggerBarrelExplosion(barrel);
+                    }
+                }
+            }
+        } while (triggeredExplosion);
 
-        float minY = WORLD_HEIGHT / 2f;
-        float maxY = Math.max(minY, world.getWorldHeight() - WORLD_HEIGHT / 2f);
-        float targetY = Math.max(minY, Math.min(player.getY() + 34f, maxY));
+        for (Enemy enemy : world.getEnemies()) {
+            if (enemy.consumePendingDeathBurst()) {
+                enemy.spawnDeathBurst(projectileManager);
+            }
+        }
+    }
+
+    private void triggerBarrelExplosion(ExplosiveBarrel source) {
+        float cx = source.getCenterX();
+        float cy = source.getCenterY();
+        activeBlasts.add(new BlastVisual(cx, cy, ExplosiveBarrel.BLAST_RADIUS));
+        floatingText.spawn(cx, cy + 16f, "BOOM!", Color.ORANGE);
+
+        for (CombatTarget other : world.getCombatTargets()) {
+            if (!other.isActive() || other == source) continue;
+            float dist = (float) Math.hypot(other.getCenterX() - cx, other.getCenterY() - cy);
+            if (dist <= ExplosiveBarrel.BLAST_RADIUS) {
+                applyHitToTarget(other, ExplosiveBarrel.BLAST_DAMAGE);
+            }
+        }
+    }
+
+    private void resolvePlayerDamageAndPickups() {
+        Rectangle hurtbox = player.getHurtbox();
+
+        // 1. Enemy projectiles
+        for (Projectile proj : projectileManager.getActiveProjectiles()) {
+            if (!proj.isActive() || proj.isFromPlayer() || proj.isStuck()) continue;
+            if (proj.getHitbox().overlaps(hurtbox)) {
+                int dealt = player.takeDamage(proj.getDamage());
+                if (dealt > 0) {
+                    proj.destroy();
+                    floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 10f,
+                        "-" + dealt, Color.SALMON);
+                    break;
+                }
+            }
+        }
+
+        // 2. Telegraphed hazards (Steam Vents & Laser Grids)
+        for (TimedHazard hazard : world.getHazards()) {
+            if (hazard.isActiveHazard() && hazard.getBounds().overlaps(hurtbox)) {
+                int dealt = player.takeDamage(hazard.getDamage());
+                if (dealt > 0) {
+                    floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 10f,
+                        "-" + dealt, Color.SALMON);
+                    break;
+                }
+            }
+        }
+
+        // 3. Boarding Bruiser melee cleaves
+        for (Enemy enemy : world.getEnemies()) {
+            if (!enemy.isActive()) continue;
+            Rectangle enemyMelee = enemy.getMeleeHitbox();
+            if (enemyMelee != null && enemyMelee.overlaps(hurtbox)) {
+                int dealt = player.takeDamage(enemy.consumeMeleeDamage());
+                if (dealt > 0) {
+                    floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 10f,
+                        "-" + dealt, Color.SALMON);
+                    break;
+                }
+            }
+        }
+
+        // 4. Health Orbs
+        Rectangle playerBounds = player.getBounds();
+        for (HealthOrb orb : world.getHealthOrbs()) {
+            if (orb.isActive() && orb.getBounds().overlaps(playerBounds)) {
+                int healed = player.heal(orb.getHealAmount());
+                orb.collect();
+                floatingText.spawn(orb.getCenterX(), orb.getCenterY() + 12f,
+                    "+" + (healed > 0 ? healed : orb.getHealAmount()) + " HP", Color.GREEN);
+            }
+        }
+    }
+
+    private void updateCamera(float lerp) {
+        float targetX;
+        float targetY;
+
+        if (world instanceof BattleshipBossWorld bossWorld && bossWorld.isBossArenaLocked()) {
+            targetX = bossWorld.getBossCamX();
+            targetY = bossWorld.getBossCamY();
+        } else {
+            float minX = WORLD_WIDTH / 2f;
+            float maxX = Math.max(minX, world.getWorldWidth() - WORLD_WIDTH / 2f);
+            targetX = Math.max(minX, Math.min(player.getX(), maxX));
+
+            float minY = WORLD_HEIGHT / 2f;
+            float maxY = Math.max(minY, world.getWorldHeight() - WORLD_HEIGHT / 2f);
+            targetY = Math.max(minY, Math.min(player.getY() + 34f, maxY));
+        }
 
         worldCamera.position.x += (targetX - worldCamera.position.x) * lerp;
         worldCamera.position.y += (targetY - worldCamera.position.y) * lerp;
         worldCamera.update();
+    }
+
+    private void renderBlastVisuals() {
+        if (activeBlasts.isEmpty()) return;
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        for (BlastVisual bv : activeBlasts) {
+            float progress = bv.elapsed / bv.duration;
+            float radius = bv.maxRadius * (0.35f + 0.65f * progress);
+            float alpha = Math.max(0f, 1f - progress);
+            shapeRenderer.setColor(1f, 0.55f, 0.12f, alpha * 0.55f);
+            shapeRenderer.circle(bv.x, bv.y, radius, 20);
+            shapeRenderer.setColor(1f, 0.92f, 0.35f, alpha * 0.75f);
+            shapeRenderer.circle(bv.x, bv.y, radius * 0.55f, 16);
+        }
+        shapeRenderer.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -382,14 +592,40 @@ public class GameScreen extends ScreenAdapter {
         GameSettings settings = GameSettings.getInstance();
         String interactKey = Input.Keys.toString(settings.getKeyInteract());
 
-        // Top-left HUD panel backdrop
+        // Top-left HUD panel backdrop + Player HP & Roll bars
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        shapeRenderer.setColor(0.05f, 0.06f, 0.10f, 0.72f);
-        shapeRenderer.rect(18f, UI_HEIGHT - 104f, 430f, 86f);
+        shapeRenderer.setColor(0.05f, 0.06f, 0.10f, 0.78f);
+        shapeRenderer.rect(18f, UI_HEIGHT - 146f, 455f, 128f);
+
+        // Player HP bar
+        float hpBarX = 32f;
+        float hpBarY = UI_HEIGHT - 44f;
+        float hpBarW = 240f;
+        float hpBarH = 16f;
+        shapeRenderer.setColor(0.22f, 0.10f, 0.12f, 1f);
+        shapeRenderer.rect(hpBarX, hpBarY, hpBarW, hpBarH);
+        shapeRenderer.setColor(player.isInvulnerable() ? Color.GOLD : new Color(0.22f, 0.85f, 0.42f, 1f));
+        shapeRenderer.rect(hpBarX, hpBarY, hpBarW * player.getHpPercent(), hpBarH);
+
+        // Roll cooldown bar
+        float rollBarX = hpBarX + hpBarW + 22f;
+        float rollBarW = 160f;
+        shapeRenderer.setColor(0.18f, 0.20f, 0.26f, 1f);
+        shapeRenderer.rect(rollBarX, hpBarY, rollBarW, hpBarH);
+        float rollRatio = player.getRollCooldownRatio();
+        shapeRenderer.setColor(rollRatio >= 1f ? Color.YELLOW : Color.GRAY);
+        shapeRenderer.rect(rollBarX, hpBarY, rollBarW * rollRatio, hpBarH);
+
         shapeRenderer.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(Color.WHITE);
+        shapeRenderer.rect(hpBarX, hpBarY, hpBarW, hpBarH);
+        shapeRenderer.rect(rollBarX, hpBarY, rollBarW, hpBarH);
+        shapeRenderer.end();
 
         // Battleship Boss Status Bar (top-center)
         if (world instanceof BattleshipBossWorld bossWorld) {
@@ -399,14 +635,19 @@ public class GameScreen extends ScreenAdapter {
         batch.begin();
 
         // Top-left HUD text
+        drawLeftText("HP: " + player.getHp() + " / " + player.getMaxHp(),
+            hpBarX + 8f, hpBarY + 14f, 1.05f, Color.WHITE);
+        drawLeftText(player.getRollCooldownRatio() >= 1f ? "ROLL READY" : "ROLL COOLDOWN",
+            rollBarX + 8f, hpBarY + 14f, 0.95f, Color.WHITE);
+
         String zone = world.getZoneName(player.getX(), player.getY());
         String weaponName = player.hasWeapon() ? formatWeaponName(player.getWeapon().getType()) : "None";
-        drawLeftText(zone, 30f, UI_HEIGHT - 28f, 1.35f, Color.WHITE);
+        drawLeftText(zone, 30f, UI_HEIGHT - 64f, 1.25f, Color.WHITE);
         drawLeftText("Weapon: " + weaponName
             + (levelType == LevelType.BATTLESHIP_BOSS ? "   |   Difficulty: " + settings.getDifficulty().getDisplayName() : ""),
-            30f, UI_HEIGHT - 54f, 1.2f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
-        drawLeftText(interactKey + ": Interact   |   Ctrl+Down: Drop Platform   |   ESC: Pause",
-            30f, UI_HEIGHT - 80f, 1.05f, Color.LIGHT_GRAY);
+            30f, UI_HEIGHT - 92f, 1.15f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
+        drawLeftText(interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
+            30f, UI_HEIGHT - 118f, 1.0f, Color.LIGHT_GRAY);
 
         // Training room world-projected labels & interact prompts
         if (world instanceof TrainingRoomWorld trainingWorld) {
@@ -430,16 +671,35 @@ public class GameScreen extends ScreenAdapter {
             }
         }
 
-        // Boss HUD text
+        // Boss HUD text & Turret VULNERABLE! callouts
         if (world instanceof BattleshipBossWorld bossWorld) {
             int rem = bossWorld.getRemainingTurretCount();
             int total = bossWorld.getTotalTurretCount();
             BattleshipPart bridge = bossWorld.getCommandBridge();
-            String bridgeStatus = bridge.isInvulnerable()
-                ? "COMMAND BRIDGE: SHIELDED (Destroy Turrets: " + rem + "/" + total + ")"
-                : "COMMAND BRIDGE: VULNERABLE (" + bridge.getHp() + "/" + bridge.getMaxHp() + ")";
-            drawCenteredText(bridgeStatus, UI_WIDTH / 2f, UI_HEIGHT - 24f, 1.25f,
-                bridge.isInvulnerable() ? Color.CYAN : Color.ORANGE);
+            String bridgeStatus;
+            Color statusColor;
+            if (rem > 0) {
+                if (bossWorld.isBossArenaLocked() && bossWorld.isVulnerablePhase()) {
+                    bridgeStatus = "TURRETS VULNERABLE! (" + rem + "/" + total + " LEFT) — ATTACK GOLD TURRETS!";
+                    statusColor = Color.GOLD;
+                } else {
+                    bridgeStatus = "COMMAND BRIDGE: SHIELDED (Turrets Left: " + rem + "/" + total + ")";
+                    statusColor = Color.CYAN;
+                }
+            } else {
+                bridgeStatus = "PHASE 2 — CAPTAIN'S COMMAND BRIDGE (" + bridge.getHp() + "/" + bridge.getMaxHp() + ")";
+                statusColor = Color.ORANGE;
+            }
+            drawCenteredText(bridgeStatus, UI_WIDTH / 2f + 160f, UI_HEIGHT - 24f, 1.2f, statusColor);
+
+            if (bossWorld.isBossArenaLocked()) {
+                for (BattleshipPart turret : bossWorld.getTurrets()) {
+                    if (turret.isActive() && turret.getTurretState() == BattleshipPart.TurretState.VULNERABLE) {
+                        drawWorldText("VULNERABLE!", turret.getCenterX(),
+                            turret.getY() + turret.getHeight() + 18f, 1.1f, Color.GOLD);
+                    }
+                }
+            }
         }
 
         // Floating damage numbers
@@ -451,7 +711,7 @@ public class GameScreen extends ScreenAdapter {
     private void renderBossHudBar(BattleshipBossWorld bossWorld) {
         float barW = 460f;
         float barH = 14f;
-        float barX = (UI_WIDTH - barW) / 2f;
+        float barX = (UI_WIDTH - barW) / 2f + 160f;
         float barY = UI_HEIGHT - 64f;
 
         BattleshipPart bridge = bossWorld.getCommandBridge();
@@ -478,7 +738,6 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void renderOverlayModal() {
-        // Dim backdrop
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
@@ -487,8 +746,8 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
 
-        float boxW = 460f;
-        float boxH = (overlayState == OverlayState.DIFFICULTY_SELECT) ? 350f : 270f;
+        float boxW = 540f;
+        float boxH = (overlayState == OverlayState.DIFFICULTY_SELECT) ? 350f : 300f;
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
 
@@ -504,6 +763,8 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.end();
 
         String title;
+        String subtitle = null;
+        Color titleColor = Color.GOLD;
         String[] options;
         switch (overlayState) {
             case PAUSE -> {
@@ -516,7 +777,14 @@ public class GameScreen extends ScreenAdapter {
             }
             case STAGE_CLEAR -> {
                 title = "BATTLESHIP BRIDGE DESTROYED!";
+                subtitle = "The Captain fled to another realm! [Boss Buff Slot: TBD]";
                 options = CLEAR_OPTIONS;
+            }
+            case GAME_OVER -> {
+                title = "GAME OVER";
+                subtitle = "Your run ended aboard the Land Battleship.";
+                titleColor = Color.SALMON;
+                options = GAME_OVER_OPTIONS;
             }
             default -> {
                 return;
@@ -524,9 +792,12 @@ public class GameScreen extends ScreenAdapter {
         }
 
         batch.begin();
-        drawCenteredText(title, UI_WIDTH / 2f, boxY + boxH - 36f, 1.75f, Color.GOLD);
+        drawCenteredText(title, UI_WIDTH / 2f, boxY + boxH - 36f, 1.75f, titleColor);
+        if (subtitle != null) {
+            drawCenteredText(subtitle, UI_WIDTH / 2f, boxY + boxH - 72f, 1.1f, Color.LIGHT_GRAY);
+        }
 
-        float startY = boxY + boxH - 105f;
+        float startY = boxY + boxH - (subtitle != null ? 130f : 105f);
         float step = 48f;
         for (int i = 0; i < options.length; i++) {
             boolean selected = (i == menuIndex);
@@ -547,7 +818,7 @@ public class GameScreen extends ScreenAdapter {
         float uiX = normX * UI_WIDTH;
         float uiY = normY * UI_HEIGHT;
 
-        if (uiX < -100f || uiX > UI_WIDTH + 100f || uiY < -50f || uiY > UI_HEIGHT + 50f) {
+        if (uiX < -120f || uiX > UI_WIDTH + 120f || uiY < -50f || uiY > UI_HEIGHT + 50f) {
             return;
         }
 

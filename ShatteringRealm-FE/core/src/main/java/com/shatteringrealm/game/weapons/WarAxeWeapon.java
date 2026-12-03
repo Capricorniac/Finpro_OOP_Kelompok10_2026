@@ -7,15 +7,31 @@ import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.systems.ProjectileManager;
+import java.util.ArrayList;
+import java.util.List;
 
 // war axe weapon
 public class WarAxeWeapon implements Weapon {
+
+    public static class ParryEvent {
+        public final float x;
+        public final float y;
+        public final boolean perfect;
+
+        public ParryEvent(float x, float y, boolean perfect) {
+            this.x = x;
+            this.y = y;
+            this.perfect = perfect;
+        }
+    }
 
     private static final float SWING_DURATION = 0.22f;
     private static final float MOVEMENT_LOCK_DURATION = 0.2f;
     private static final float PARRY_SPEED_MULT = 1.5f;
     private static final float CLEAVE_REACH = 30f;
     private static final float CLEAVE_HEIGHT = 32f;
+    private static final float PERFECT_PARRY_W = 10f;
+    private static final float PERFECT_PARRY_H = 14f;
 
     private float cooldown = WeaponType.WAR_AXE.getBaseCooldown();
     private float cooldownTimer = 0f;
@@ -24,6 +40,8 @@ public class WarAxeWeapon implements Weapon {
     private int bonusDamage = 0;
     private ProjectileEffect effect = ProjectileEffect.KNOCKBACK;
     private final Rectangle hitboxRect = new Rectangle();
+    private final Rectangle perfectParryRect = new Rectangle();
+    private final List<ParryEvent> pendingParryEvents = new ArrayList<>();
 
     @Override
     public WeaponType getType() {
@@ -75,13 +93,40 @@ public class WarAxeWeapon implements Weapon {
     private void parryOverlappingProjectiles(Player player, ProjectileManager projectileManager) {
         if (projectileManager == null) return;
         Rectangle cleave = getMeleeHitbox(player);
-        if (cleave == null) return;
+        Rectangle perfectBox = getPerfectParryHitbox(player);
+        if (cleave == null || perfectBox == null) return;
 
         for (Projectile p : projectileManager.getActiveProjectiles()) {
-            if (!p.isFromPlayer() && p.canBeParried() && cleave.overlaps(p.getHitbox())) {
-                p.parry(null, PARRY_SPEED_MULT);
+            if (!p.isFromPlayer() && p.canBeParried()) {
+                Rectangle projBox = p.getHitbox();
+                if (perfectBox.overlaps(projBox)) {
+                    p.perfectParry(null, PARRY_SPEED_MULT);
+                    pendingParryEvents.add(new ParryEvent(p.getCenterX(), p.getCenterY(), true));
+                } else if (cleave.overlaps(projBox)) {
+                    pendingParryEvents.add(new ParryEvent(p.getCenterX(), p.getCenterY(), false));
+                    p.destroy();
+                }
             }
         }
+    }
+
+    public List<ParryEvent> consumeParryEvents() {
+        if (pendingParryEvents.isEmpty()) return List.of();
+        List<ParryEvent> copy = new ArrayList<>(pendingParryEvents);
+        pendingParryEvents.clear();
+        return copy;
+    }
+
+    public Rectangle getPerfectParryHitbox(Player player) {
+        Rectangle cleave = getMeleeHitbox(player);
+        if (cleave == null) return null;
+        perfectParryRect.set(
+            cleave.x + (cleave.width - PERFECT_PARRY_W) / 2f,
+            cleave.y + (cleave.height - PERFECT_PARRY_H) / 2f,
+            PERFECT_PARRY_W,
+            PERFECT_PARRY_H
+        );
+        return perfectParryRect;
     }
 
     @Override
@@ -102,9 +147,14 @@ public class WarAxeWeapon implements Weapon {
 
         Rectangle cleave = getMeleeHitbox(player);
         if (cleave != null) {
+            Rectangle perfectBox = getPerfectParryHitbox(player);
             sr.begin(ShapeRenderer.ShapeType.Filled);
             sr.setColor(Color.CORAL);
             sr.rect(cleave.x, cleave.y, cleave.width, cleave.height);
+            if (perfectBox != null) {
+                sr.setColor(Color.GOLD);
+                sr.rect(perfectBox.x, perfectBox.y, perfectBox.width, perfectBox.height);
+            }
             sr.end();
         }
     }
