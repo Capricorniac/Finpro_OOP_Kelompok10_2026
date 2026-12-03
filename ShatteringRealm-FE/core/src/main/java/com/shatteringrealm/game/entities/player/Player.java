@@ -80,6 +80,12 @@ public class Player {
     // movement lock
     private float movementLockTimer;
 
+    // one-way platform drop-through
+    private GameWorld.Platform standingPlatform;
+    private GameWorld.Platform ignoredPlatform;
+    private float dropThroughTimer;
+    private boolean dropThroughRequested;
+
     public Player(float startX, float startY) {
         this.x = startX;
         this.y = startY;
@@ -117,6 +123,12 @@ public class Player {
     public void requestRoll() {
         if (rollCooldownTimer <= 0 && movementLockTimer <= 0f && grounded && !dashing) {
             rollRequested = true;
+        }
+    }
+
+    public void requestDropThrough() {
+        if (grounded && standingPlatform != null && standingPlatform.oneWay && movementLockTimer <= 0f && !dashing) {
+            dropThroughRequested = true;
         }
     }
 
@@ -164,7 +176,27 @@ public class Player {
         if (jumpBufferTimer > 0)   jumpBufferTimer -= dt;
         if (wallJumpLockTimer > 0) wallJumpLockTimer -= dt;
         if (movementLockTimer > 0) movementLockTimer = Math.max(0f, movementLockTimer - dt);
+        if (dropThroughTimer > 0) {
+            dropThroughTimer = Math.max(0f, dropThroughTimer - dt);
+            if (dropThroughTimer <= 0f) {
+                ignoredPlatform = null;
+            }
+        }
         if (weapon != null)        weapon.update(dt);
+
+        // drop-through one-way platform
+        if (dropThroughRequested) {
+            dropThroughRequested = false;
+            if (grounded && standingPlatform != null && standingPlatform.oneWay) {
+                ignoredPlatform = standingPlatform;
+                dropThroughTimer = 0.24f;
+                grounded = false;
+                standingPlatform = null;
+                rolling = false;
+                y -= 2f;
+                vy = -45f;
+            }
+        }
 
         // dash
         if (dashRequested && !dashing) {
@@ -289,6 +321,7 @@ public class Player {
         x += vx * dt;
 
         for (GameWorld.Platform p : world.getPlatforms()) {
+            if (p.oneWay) continue;
             if (y + HEIGHT <= p.y + 0.01f || y >= p.y + p.height - 0.01f) continue;
 
             if (vx > 0f && prevX + WIDTH <= p.x + 0.5f && x + WIDTH > p.x) {
@@ -317,6 +350,7 @@ public class Player {
         float prevY = y;
         y += vy * dt;
         grounded = false;
+        standingPlatform = null;
 
         for (GameWorld.Platform p : world.getPlatforms()) {
             if (x + WIDTH <= p.x + 0.01f || x >= p.x + p.width - 0.01f) continue;
@@ -324,11 +358,25 @@ public class Player {
             float top = p.y + p.height;
             float bottom = p.y;
 
+            if (p.oneWay) {
+                if (p == ignoredPlatform && dropThroughTimer > 0f) {
+                    continue;
+                }
+                if (vy <= 0f && prevY >= top - 1.5f && y <= top) {
+                    y = top;
+                    vy = 0f;
+                    grounded = true;
+                    standingPlatform = p;
+                }
+                continue;
+            }
+
             if (vy <= 0f) {
                 if ((prevY >= top - 0.5f && y <= top) || (y < top && y + HEIGHT > bottom)) {
                     y = top;
                     vy = 0f;
                     grounded = true;
+                    standingPlatform = p;
                 }
             } else {
                 if ((prevY + HEIGHT <= bottom + 0.5f && y + HEIGHT >= bottom) || (y < top && y + HEIGHT > bottom)) {
@@ -340,8 +388,8 @@ public class Player {
 
         // fall reset
         if (y < -90) {
-            x = 100;
-            y = world.getGroundY() + GameWorld.PLATFORM_HEIGHT + 10;
+            x = world.getSpawnX();
+            y = world.getSpawnY() + 10f;
             vx = 0;
             vy = 0;
         }

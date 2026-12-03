@@ -5,8 +5,6 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="07f12279-1951-4e58-9fe9-a50794c6ae45" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/executionHistory/executionHistory.bin" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/executionHistory/executionHistory.bin" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/executionHistory/executionHistory.lock" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/executionHistory/executionHistory.lock" afterDir="false" />
@@ -14,11 +12,44 @@
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/fileHashes/fileHashes.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/fileHashes/resourceHashesCache.bin" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/8.14.1/fileHashes/resourceHashesCache.bin" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/buildOutputCleanup/buildOutputCleanup.lock" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/buildOutputCleanup/buildOutputCleanup.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/buildOutputCleanup/outputFiles.bin" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/buildOutputCleanup/outputFiles.bin" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/file-system.probe" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/.gradle/file-system.probe" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/build/reports/problems/problems-report.html" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/build/reports/problems/problems-report.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/ShatteringRealmGame.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/ShatteringRealmGame.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/commands/InputHandler.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/commands/InputHandler.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/entities/player/Player.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/entities/player/Player.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/entities/projectiles/Projectile$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/entities/projectiles/Projectile$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/entities/projectiles/Projectile.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/entities/projectiles/Projectile.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/ui/screens/GameScreen.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/ui/screens/GameScreen.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/world/GameWorld$Platform.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/world/GameWorld$Platform.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/world/GameWorld.class" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/classes/java/main/com/shatteringrealm/game/world/GameWorld.class" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/libs/core-0.1.0.jar" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/libs/core-0.1.0.jar" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/AttackCommand.class.uniqueId12" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/BowWeapon.class.uniqueId2" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/Command.class.uniqueId6" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/DashCommand.class.uniqueId9" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/DualBladesWeapon.class.uniqueId5" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/EquipWeaponCommand.class.uniqueId11" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/FireProjectileCommand$1.class.uniqueId20" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/FireProjectileCommand.class.uniqueId0" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/GameScreen.class.uniqueId14" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/InputHandler.class.uniqueId13" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/JumpHoldCommand.class.uniqueId16" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/MoveCommand.class.uniqueId1" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/Player.class.uniqueId3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/RollCommand.class.uniqueId19" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/ShatteringRealmGame.class.uniqueId7" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/WarAxeWeapon.class.uniqueId17" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/Weapon.class.uniqueId10" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/Weapon.class.uniqueId10" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/WeaponFactory$1.class.uniqueId8" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/compileTransaction/stash-dir/WeaponFactory.class.uniqueId18" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/previous-compilation-data.bin" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/build/tmp/compileJava/previous-compilation-data.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/ShatteringRealmGame.java" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/ShatteringRealmGame.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/commands/InputHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/commands/InputHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/entities/player/Player.java" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/entities/player/Player.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/entities/projectiles/Projectile.java" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/entities/projectiles/Projectile.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/ui/screens/GameScreen.java" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/ui/screens/GameScreen.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/world/GameWorld.java" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/core/src/main/java/com/shatteringrealm/game/world/GameWorld.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ShatteringRealm-FE/lwjgl3/build/tmp/compileJava/previous-compilation-data.bin" beforeDir="false" afterPath="$PROJECT_DIR$/ShatteringRealm-FE/lwjgl3/build/tmp/compileJava/previous-compilation-data.bin" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

@@ -260,7 +260,8 @@ public class Projectile extends GameObject {
 
     private void resolveWorldCollision(GameWorld world) {
         // out of bounds
-        if (x + width < -40f || x > world.getWorldWidth() + 40f || y < -80f || y > 600f) {
+        if (x + width < -40f || x > world.getWorldWidth() + 40f
+            || y < -80f || y > world.getWorldHeight() + 140f) {
             destroy();
             return;
         }
@@ -271,6 +272,10 @@ public class Projectile extends GameObject {
 
         Rectangle box = getHitbox();
         for (GameWorld.Platform p : world.getPlatforms()) {
+            if (p.oneWay && wallBehavior != WallBehavior.STICK) {
+                continue;
+            }
+
             boolean overlaps = box.x < p.x + p.width
                 && box.x + box.width > p.x
                 && box.y < p.y + p.height

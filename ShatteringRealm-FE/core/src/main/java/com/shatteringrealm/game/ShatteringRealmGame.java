@@ -1,20 +1,23 @@
 package com.shatteringrealm.game;
 
 import com.badlogic.gdx.Game;
-import com.shatteringrealm.game.ui.screens.GameScreen;
+import com.shatteringrealm.game.ui.screens.TitleScreen;
 
-// main file
-
+/**
+ * Main entry point for Shattering Realm. Starts on the Title Screen.
+ */
 public class ShatteringRealmGame extends Game {
 
     @Override
     public void create() {
-        // menu & screens
-        setScreen(new GameScreen(this));
+        setScreen(new TitleScreen(this));
     }
 
     @Override
     public void dispose() {
+        if (getScreen() != null) {
+            getScreen().dispose();
+        }
         super.dispose();
     }
 }
