@@ -6,7 +6,7 @@ import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.ui.screens.LoadingScreen;
 
-// Main file
+// main file
 
 public class ShatteringRealmGame extends Game {
 
@@ -15,6 +15,7 @@ public class ShatteringRealmGame extends Game {
 
     @Override
     public void create() {
+<<<<<<< HEAD
         // Initialize Core Managers
         assetsManager = new AssetsManager();
         audioManager = new AudioManager(assetsManager);
@@ -40,6 +41,10 @@ public class ShatteringRealmGame extends Game {
 
     public AudioManager getAudioManager() {
         return audioManager;
+=======
+        // menu & screens
+        setScreen(new GameScreen(this));
+>>>>>>> 552599974a06d9223ee6c36f9edd0af14aad0ece
     }
 
     @Override

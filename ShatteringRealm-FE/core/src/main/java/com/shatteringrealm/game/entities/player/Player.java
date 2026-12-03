@@ -1,28 +1,31 @@
 package com.shatteringrealm.game.entities.player;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+<<<<<<< HEAD
 import com.shatteringrealm.game.managers.AudioManager;
+=======
+import com.shatteringrealm.game.systems.ProjectileManager;
+import com.shatteringrealm.game.weapons.Weapon;
+>>>>>>> 552599974a06d9223ee6c36f9edd0af14aad0ece
 import com.shatteringrealm.game.world.GameWorld;
 
-// Sementara menggunakan kotak sebagai karakter
+// player entity
 
 public class Player {
 
-    // ── Dimensions ──────────────────────────────────────────────
+    // dimensions
     public static final float WIDTH  = 14f;
     public static final float HEIGHT = 28f;
 
-    // ── Horizontal movement ─────────────────────────────────────
+    // horizontal movement
     private static final float RUN_SPEED       = 160f;   // max horizontal speed
     private static final float ACCELERATION    = 1200f;  // ground accel
     private static final float DECELERATION    = 1600f;  // ground friction
     private static final float AIR_ACCEL       = 800f;   // air control
     private static final float AIR_DECEL       = 400f;
 
-    // ── Jumping ─────────────────────────────────────────────────
+    // jump
     private static final float JUMP_VELOCITY     = 400f;   // initial upward speed
     private static final float GRAVITY           = 900f;   // downward pull
     private static final float MAX_FALL_SPEED    = 500f;
@@ -31,115 +34,143 @@ public class Player {
     private static final float COYOTE_TIME       = 0.08f;  // seconds you can still jump after leaving ground
     private static final float JUMP_BUFFER_TIME  = 0.1f;   // seconds a jump press is remembered
 
-    // ── Wall interactions ───────────────────────────────────────
+    // wall interaction
     private static final float WALL_SLIDE_SPEED  = 60f;
     private static final float WALL_JUMP_X       = 180f;
     private static final float WALL_JUMP_Y       = 260f;
     private static final float WALL_JUMP_LOCK    = 0.12f;  // seconds of forced horizontal movement
 
-    // ── Dash ────────────────────────────────────────────────────
+    // dash
     private static final float DASH_SPEED    = 350f;
     private static final float DASH_DURATION = 0.15f;
     private static final float DASH_COOLDOWN = 0.6f;
 
-    // ── Roll ────────────────────────────────────────────────────
+    // roll
     private static final float ROLL_SPEED    = 200f;
     private static final float ROLL_DURATION = 0.35f;
     private static final float ROLL_COOLDOWN = 0.5f;
 
-    // ── State ───────────────────────────────────────────────────
+    // state
     private float x, y;
     private float vx, vy;
     private boolean grounded;
     private boolean facingRight = true;
 
-    // Coyote & jump buffer
+    // coyote & jump buffer
     private float coyoteTimer;
     private float jumpBufferTimer;
 
-    // Wall
+    // wall
     private boolean touchingWallLeft, touchingWallRight;
     private boolean wallSliding;
     private float wallJumpLockTimer;
     private int wallJumpDir; // -1 or 1
 
-    // Dash
+    // dash
     private boolean dashing;
     private float dashTimer;
     private float dashCooldownTimer;
     private int dashDir;
 
-    // Roll
+    // roll
     private boolean rolling;
     private float rollTimer;
     private float rollCooldownTimer;
     private int rollDir;
+
+    // weapon (null until chosen)
+    private Weapon weapon = null;
+
+    // movement lock
+    private float movementLockTimer;
 
     public Player(float startX, float startY) {
         this.x = startX;
         this.y = startY;
     }
 
-    // ── INPUT ───────────────────────────────────────────────────
+    // command receivers
 
-    public void handleInput() {
-        // Horizontal input
-        int inputX = 0;
-        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT))  inputX -= 1;
-        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) inputX += 1;
-
-        if (inputX != 0 && wallJumpLockTimer <= 0 && !dashing && !rolling) {
+    public void setMoveInput(int inputX) {
+        this.inputX = inputX;
+        if (inputX != 0 && wallJumpLockTimer <= 0 && movementLockTimer <= 0 && !dashing && !rolling) {
             facingRight = inputX > 0;
         }
+    }
 
-        // Store raw input for update
-        this.inputX = inputX;
-
-        // Jump (buffered)
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || Gdx.input.isKeyJustPressed(Input.Keys.W)
-            || Gdx.input.isKeyJustPressed(Input.Keys.UP)) {
+    public void requestJump() {
+        if (movementLockTimer <= 0f) {
             jumpBufferTimer = JUMP_BUFFER_TIME;
         }
+    }
 
-        // Jump cut (variable height)
-        if (!(Gdx.input.isKeyPressed(Input.Keys.SPACE) || Gdx.input.isKeyPressed(Input.Keys.W)
-              || Gdx.input.isKeyPressed(Input.Keys.UP))) {
-            jumpHeld = false;
-        } else {
-            jumpHeld = true;
-        }
+    public void setJumpHeld(boolean jumpHeld) {
+        this.jumpHeld = jumpHeld;
+    }
 
-        // Fast fall
-        fastFallPressed = Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN);
+    public void setFastFall(boolean fastFallPressed) {
+        this.fastFallPressed = fastFallPressed;
+    }
 
-        // Dash
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) && dashCooldownTimer <= 0 && !rolling) {
+    public void requestDash() {
+        if (dashCooldownTimer <= 0 && movementLockTimer <= 0f && !rolling) {
             dashRequested = true;
         }
+    }
 
-        // Roll
-        if (Gdx.input.isKeyJustPressed(Input.Keys.CONTROL_LEFT) && rollCooldownTimer <= 0 && grounded && !dashing) {
+    public void requestRoll() {
+        if (rollCooldownTimer <= 0 && movementLockTimer <= 0f && grounded && !dashing) {
             rollRequested = true;
         }
     }
 
-    // Raw input state (set by handleInput, consumed by update)
+    public void attack(ProjectileManager projectileManager) {
+        if (weapon != null && !rolling && !dashing && !wallSliding) {
+            weapon.attack(this, projectileManager);
+        }
+    }
+
+    public void updateWeaponCombat(ProjectileManager projectileManager) {
+        if (weapon != null) {
+            weapon.onUpdateCombat(this, projectileManager);
+        }
+    }
+
+    public void lockMovement(float duration) {
+        if (duration > movementLockTimer) {
+            movementLockTimer = duration;
+        }
+    }
+
+    public void equipWeapon(Weapon weapon) {
+        this.weapon = weapon;
+    }
+
+    public void unequipWeapon() {
+        this.weapon = null;
+    }
+
+    // raw command state
     private int inputX;
     private boolean jumpHeld;
     private boolean fastFallPressed;
     private boolean dashRequested;
     private boolean rollRequested;
 
-    // ── UPDATE ──────────────────────────────────────────────────
+    // update
 
     public void update(float dt, GameWorld world) {
-        // Tick cooldowns
+        dt = Math.min(dt, 1f / 30f);
+
+        // tick cooldowns
         if (dashCooldownTimer > 0) dashCooldownTimer -= dt;
         if (rollCooldownTimer > 0) rollCooldownTimer -= dt;
         if (jumpBufferTimer > 0)   jumpBufferTimer -= dt;
         if (wallJumpLockTimer > 0) wallJumpLockTimer -= dt;
+        if (movementLockTimer > 0) movementLockTimer = Math.max(0f, movementLockTimer - dt);
+        if (weapon != null)        weapon.update(dt);
 
-        // ── DASH ────────────────────────────────────────────
+        // dash
         if (dashRequested && !dashing) {
             dashing = true;
             dashTimer = DASH_DURATION;
@@ -159,7 +190,7 @@ public class Player {
             }
         }
 
-        // ── ROLL ────────────────────────────────────────────
+        // roll
         if (rollRequested && !rolling && grounded) {
             rolling = true;
             rollTimer = ROLL_DURATION;
@@ -176,13 +207,15 @@ public class Player {
             }
         }
 
-        // ── HORIZONTAL MOVEMENT ─────────────────────────────
+        // horizontal movement
         if (!dashing && !rolling) {
             float accel = grounded ? ACCELERATION : AIR_ACCEL;
             float decel = grounded ? DECELERATION : AIR_DECEL;
 
-            if (wallJumpLockTimer > 0) {
-                // During wall jump lock, force horizontal direction
+            if (movementLockTimer > 0f) {
+                vx = 0f;
+            } else if (wallJumpLockTimer > 0) {
+                // during wall jump lock, force horizontal direction
                 vx = wallJumpDir * WALL_JUMP_X;
             } else if (inputX != 0) {
                 vx += inputX * accel * dt;
@@ -199,12 +232,12 @@ public class Player {
             }
         }
 
-        // ── WALL DETECTION ──────────────────────────────────
+        // wall detection
         touchingWallLeft  = world.collidesLeft(x, y, WIDTH, HEIGHT);
         touchingWallRight = world.collidesRight(x, y, WIDTH, HEIGHT);
         wallSliding = !grounded && ((touchingWallLeft && inputX < 0) || (touchingWallRight && inputX > 0));
 
-        // ── GRAVITY & VERTICAL ──────────────────────────────
+        // gravity & vertical
         if (!dashing) {
             if (wallSliding) {
                 // Slow slide down walls
@@ -217,26 +250,26 @@ public class Player {
             } else {
                 vy -= GRAVITY * dt;
 
-                // Fast fall
+                // fast fall
                 float maxFall = fastFallPressed ? FAST_FALL_SPEED : MAX_FALL_SPEED;
                 if (vy < -maxFall) vy = -maxFall;
             }
 
-            // Jump cut: if player releases jump while ascending, reduce upward velocity
+            // jump cut: if player releases jump while ascending, reduce upward velocity
             if (!jumpHeld && vy > 0) {
                 vy *= JUMP_CUT_MULT;
             }
         }
 
-        // ── COYOTE TIME ─────────────────────────────────────
+        // coyote time
         if (grounded) {
             coyoteTimer = COYOTE_TIME;
         } else {
             coyoteTimer -= dt;
         }
 
-        // ── JUMP ────────────────────────────────────────────
-        if (jumpBufferTimer > 0) {
+        // jump
+        if (jumpBufferTimer > 0 && movementLockTimer <= 0f) {
             if (coyoteTimer > 0) {
                 // Normal jump
                 vy = JUMP_VELOCITY;
@@ -257,47 +290,63 @@ public class Player {
             }
         }
 
-        // ── APPLY VELOCITY ──────────────────────────────────
+        // collision with world
+        // horizontal sweep
+        float prevX = x;
         x += vx * dt;
-        y += vy * dt;
 
-        // ── COLLISION WITH WORLD ────────────────────────────
-        // Ground collision
-        grounded = false;
         for (GameWorld.Platform p : world.getPlatforms()) {
-            if (isOnTopOf(p)) {
-                y = p.y + p.height;
-                vy = 0;
-                grounded = true;
-                break;
+            if (y + HEIGHT <= p.y + 0.01f || y >= p.y + p.height - 0.01f) continue;
+
+            if (vx > 0f && prevX + WIDTH <= p.x + 0.5f && x + WIDTH > p.x) {
+                x = p.x - WIDTH;
+                vx = 0f;
+            } else if (vx < 0f && prevX >= p.x + p.width - 0.5f && x < p.x + p.width) {
+                x = p.x + p.width;
+                vx = 0f;
+            } else if (x + WIDTH > p.x && x < p.x + p.width) {
+                float pushLeft = (x + WIDTH) - p.x;
+                float pushRight = (p.x + p.width) - x;
+                if (pushLeft < pushRight) {
+                    x = p.x - WIDTH;
+                } else {
+                    x = p.x + p.width;
+                }
+                vx = 0f;
             }
         }
 
-        // Wall collision (prevent going through)
+        // world bounds
+        if (x < 0) { x = 0; vx = 0; }
+        if (x + WIDTH > world.getWorldWidth()) { x = world.getWorldWidth() - WIDTH; vx = 0; }
+
+        // vertical sweep
+        float prevY = y;
+        y += vy * dt;
+        grounded = false;
+
         for (GameWorld.Platform p : world.getPlatforms()) {
-            if (overlapsHorizontally(p)) {
-                if (vx > 0) {
-                    x = p.x - WIDTH;
-                } else if (vx < 0) {
-                    x = p.x + p.width;
+            if (x + WIDTH <= p.x + 0.01f || x >= p.x + p.width - 0.01f) continue;
+
+            float top = p.y + p.height;
+            float bottom = p.y;
+
+            if (vy <= 0f) {
+                if ((prevY >= top - 0.5f && y <= top) || (y < top && y + HEIGHT > bottom)) {
+                    y = top;
+                    vy = 0f;
+                    grounded = true;
+                }
+            } else {
+                if ((prevY + HEIGHT <= bottom + 0.5f && y + HEIGHT >= bottom) || (y < top && y + HEIGHT > bottom)) {
+                    y = bottom - HEIGHT;
+                    vy = 0f;
                 }
             }
         }
 
-        // Ceiling collision
-        for (GameWorld.Platform p : world.getPlatforms()) {
-            if (hitsBottom(p)) {
-                y = p.y - HEIGHT;
-                vy = 0;
-            }
-        }
-
-        // World bounds
-        if (x < 0) { x = 0; vx = 0; }
-        if (x + WIDTH > world.getWorldWidth()) { x = world.getWorldWidth() - WIDTH; vx = 0; }
-
-        // Fell off the world? Reset
-        if (y < -100) {
+        // fall reset
+        if (y < -90) {
             x = 100;
             y = world.getGroundY() + GameWorld.PLATFORM_HEIGHT + 10;
             vx = 0;
@@ -305,34 +354,12 @@ public class Player {
         }
     }
 
-    // ── Collision helpers ────────────────────────────────────
-
-    private boolean isOnTopOf(GameWorld.Platform p) {
-        return vy <= 0
-            && x + WIDTH > p.x && x < p.x + p.width           // horizontal overlap
-            && y >= p.y + p.height - 2f && y <= p.y + p.height + 4f  // feet near top
-            && y + vy * Gdx.graphics.getDeltaTime() <= p.y + p.height; // was above or at
-    }
-
-    private boolean overlapsHorizontally(GameWorld.Platform p) {
-        // Check if player's body overlaps with a wall portion of a platform
-        float feetMargin = 4f;
-        return y + feetMargin < p.y + p.height && y + HEIGHT > p.y  // vertical overlap (not just on top)
-            && x + WIDTH > p.x && x < p.x + p.width;
-    }
-
-    private boolean hitsBottom(GameWorld.Platform p) {
-        return vy > 0
-            && x + WIDTH > p.x && x < p.x + p.width
-            && y + HEIGHT >= p.y && y + HEIGHT <= p.y + 4f;
-    }
-
-    // ── RENDER ──────────────────────────────────────────────
+    // render
 
     public void render(ShapeRenderer sr) {
         sr.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Body color based on state
+        // state color
         if (dashing) {
             sr.setColor(Color.CYAN);
         } else if (rolling) {
@@ -350,20 +377,29 @@ public class Player {
 
         sr.rect(x, drawY, WIDTH, drawHeight);
 
-        // Eyes to show facing direction
+        // facing eyes
         sr.setColor(Color.RED);
         float eyeX = facingRight ? x + WIDTH - 4f : x + 1f;
         float eyeY = drawY + drawHeight - 6f;
         sr.rect(eyeX, eyeY, 3f, 3f);
 
         sr.end();
+
+        // weapon debug visual
+        if (weapon != null) {
+            weapon.renderDebug(sr, this);
+        }
     }
 
-    // ── Getters ─────────────────────────────────────────────
+    // getters
 
     public float getX() { return x + WIDTH / 2f; }
     public float getY() { return y; }
+    public boolean isFacingRight() { return facingRight; }
     public boolean isGrounded() { return grounded; }
     public boolean isDashing() { return dashing; }
     public boolean isRolling() { return rolling; }
+    public boolean isMovementLocked() { return movementLockTimer > 0f; }
+    public boolean hasWeapon() { return weapon != null; }
+    public Weapon getWeapon() { return weapon; }
 }
