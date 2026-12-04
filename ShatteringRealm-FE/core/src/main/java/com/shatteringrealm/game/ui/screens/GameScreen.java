@@ -176,6 +176,10 @@ public class GameScreen extends ScreenAdapter {
         camBaseY = Math.max(WORLD_HEIGHT / 2f, world.getSpawnY() + 34f);
         worldCamera.zoom = 1.0f;
         updateCamera(0f, 1f);
+
+        if (game.getAudioManager() != null) {
+            game.getAudioManager().playMusic("audio/music/phase1.mp3", true);
+        }
     }
 
     @Override

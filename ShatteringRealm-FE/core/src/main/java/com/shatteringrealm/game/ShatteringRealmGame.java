@@ -1,16 +1,37 @@
 package com.shatteringrealm.game;
 
 import com.badlogic.gdx.Game;
-import com.shatteringrealm.game.ui.screens.TitleScreen;
+import com.badlogic.gdx.Gdx;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
+import com.shatteringrealm.game.ui.screens.LoadingScreen;
 
-/**
- * Main entry point for Shattering Realm. Starts on the Title Screen.
- */
 public class ShatteringRealmGame extends Game {
+
+    private AssetsManager assetsManager;
+    private AudioManager audioManager;
 
     @Override
     public void create() {
-        setScreen(new TitleScreen(this));
+        assetsManager = new AssetsManager();
+        audioManager = new AudioManager(assetsManager);
+        setScreen(new LoadingScreen(this));
+    }
+
+    @Override
+    public void render() {
+        if (audioManager != null) {
+            audioManager.update(Gdx.graphics.getDeltaTime());
+        }
+        super.render();
+    }
+
+    public AssetsManager getAssetsManager() {
+        return assetsManager;
+    }
+
+    public AudioManager getAudioManager() {
+        return audioManager;
     }
 
     @Override
@@ -19,5 +40,11 @@ public class ShatteringRealmGame extends Game {
             getScreen().dispose();
         }
         super.dispose();
+        if (audioManager != null) {
+            audioManager.dispose();
+        }
+        if (assetsManager != null) {
+            assetsManager.dispose();
+        }
     }
 }

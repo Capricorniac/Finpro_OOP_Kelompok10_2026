@@ -3,6 +3,7 @@ package com.shatteringrealm.game.entities.player;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.weapons.Weapon;
 import com.shatteringrealm.game.world.GameWorld;
@@ -342,6 +343,9 @@ public class Player {
                 facingRight = wallJumpDir > 0;
                 grounded = false;
                 jumpBufferTimer = 0;
+
+                // Play wall jump SFX only on wall jump
+                AudioManager.getInstance().playSound("audio/sfx/wall_jump.mp3");
             }
         }
 
