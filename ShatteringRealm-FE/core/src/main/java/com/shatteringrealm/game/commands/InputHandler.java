@@ -7,22 +7,14 @@ import com.shatteringrealm.game.commands.attackCommand.EquipWeaponCommand;
 import com.shatteringrealm.game.commands.attackCommand.FireProjectileCommand;
 import com.shatteringrealm.game.commands.movementCommand.*;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
+import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.weapons.WeaponType;
 
 import java.util.ArrayList;
 import java.util.List;
 
-// input handler
+// input handler (keyboard-only, synced with GameSettings)
 public class InputHandler {
-
-    // key bindings
-    private int keyLeft     = Input.Keys.A;
-    private int keyRight    = Input.Keys.D;
-    private int keyJump     = Input.Keys.SPACE;
-    private int keyFastFall = Input.Keys.S;
-    private int keyDash     = Input.Keys.SHIFT_LEFT;
-    private int keyRoll     = Input.Keys.CONTROL_LEFT;
-    private int keyAttack   = Input.Keys.J;
 
     // pre-allocated commands
     private final MoveCommand moveCommand = new MoveCommand(0);
@@ -33,6 +25,7 @@ public class InputHandler {
     private final FastFallCommand fastFallOff = new FastFallCommand(false);
     private final DashCommand dashCommand = new DashCommand();
     private final RollCommand rollCommand = new RollCommand();
+    private final DropThroughCommand dropThroughCommand = new DropThroughCommand();
     private final AttackCommand attackCommand = new AttackCommand();
 
     private final EquipWeaponCommand equipBowCommand        = new EquipWeaponCommand(WeaponType.BOW);
@@ -54,6 +47,15 @@ public class InputHandler {
         activeCommands.clear();
         if (Gdx.input == null) return activeCommands;
 
+        GameSettings settings = GameSettings.getInstance();
+        int keyLeft     = settings.getKeyLeft();
+        int keyRight    = settings.getKeyRight();
+        int keyJump     = settings.getKeyJump();
+        int keyFastFall = settings.getKeyFastFall();
+        int keyDash     = settings.getKeyDash();
+        int keyRoll     = settings.getKeyRoll();
+        int keyAttack   = settings.getKeyAttack();
+
         // horizontal movement
         int inputX = 0;
         if (Gdx.input.isKeyPressed(keyLeft)  || Gdx.input.isKeyPressed(Input.Keys.LEFT))  inputX -= 1;
@@ -74,35 +76,31 @@ public class InputHandler {
             || Gdx.input.isKeyPressed(Input.Keys.UP);
         activeCommands.add(jumpHeld ? jumpHoldOn : jumpHoldOff);
 
-        // fast fall
-        boolean fastFall = Gdx.input.isKeyPressed(keyFastFall) || Gdx.input.isKeyPressed(Input.Keys.DOWN);
-        activeCommands.add(fastFall ? fastFallOn : fastFallOff);
+        // down / fast fall
+        boolean downHeld = Gdx.input.isKeyPressed(keyFastFall) || Gdx.input.isKeyPressed(Input.Keys.DOWN);
+        activeCommands.add(downHeld ? fastFallOn : fastFallOff);
 
-        // dash & roll
-        if (Gdx.input.isKeyJustPressed(keyDash)) {
-            activeCommands.add(dashCommand);
-        }
-        if (Gdx.input.isKeyJustPressed(keyRoll)) {
+        // drop-through one-way platform: Ctrl + Down held simultaneously
+        boolean ctrlHeld = Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
+            || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT)
+            || Gdx.input.isKeyPressed(keyRoll);
+        if (ctrlHeld && downHeld) {
+            activeCommands.add(dropThroughCommand);
+        } else if (Gdx.input.isKeyJustPressed(keyRoll)) {
             activeCommands.add(rollCommand);
         }
 
-        // weapon attack
-        if (Gdx.input.isKeyJustPressed(keyAttack) || Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+        // dash
+        if (Gdx.input.isKeyJustPressed(keyDash)) {
+            activeCommands.add(dashCommand);
+        }
+
+        // weapon attack (keyboard-only)
+        if (Gdx.input.isKeyJustPressed(keyAttack)) {
             activeCommands.add(attackCommand);
         }
 
-        // debug weapon equip hotkeys
-        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_6)) {
-            activeCommands.add(equipBowCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_7)) {
-            activeCommands.add(equipDualBladesCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_8)) {
-            activeCommands.add(equipWarAxeCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_0)) {
-            activeCommands.add(unequipWeaponCommand);
-        }
-
-        // debug projectile hotkeys
+        // debug hotkeys
         if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) {
             activeCommands.add(fireArrowCommand);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2)) {
@@ -113,31 +111,46 @@ public class InputHandler {
             activeCommands.add(fireShockwaveCommand);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_5)) {
             activeCommands.add(fireCustomCommand);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_6)) {
+            activeCommands.add(equipBowCommand);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_7)) {
+            activeCommands.add(equipDualBladesCommand);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_8)) {
+            activeCommands.add(equipWarAxeCommand);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_0)) {
+            activeCommands.add(unequipWeaponCommand);
         }
 
         return activeCommands;
     }
 
-    // key rebind getters & setters
+    public boolean isInteractJustPressed() {
+        return Gdx.input != null && Gdx.input.isKeyJustPressed(GameSettings.getInstance().getKeyInteract());
+    }
 
-    public int getKeyLeft() { return keyLeft; }
-    public void setKeyLeft(int keyLeft) { this.keyLeft = keyLeft; }
+    // key rebind getters & setters (delegated to GameSettings)
 
-    public int getKeyRight() { return keyRight; }
-    public void setKeyRight(int keyRight) { this.keyRight = keyRight; }
+    public int getKeyLeft() { return GameSettings.getInstance().getKeyLeft(); }
+    public void setKeyLeft(int keyLeft) { GameSettings.getInstance().setKeyLeft(keyLeft); }
 
-    public int getKeyJump() { return keyJump; }
-    public void setKeyJump(int keyJump) { this.keyJump = keyJump; }
+    public int getKeyRight() { return GameSettings.getInstance().getKeyRight(); }
+    public void setKeyRight(int keyRight) { GameSettings.getInstance().setKeyRight(keyRight); }
 
-    public int getKeyFastFall() { return keyFastFall; }
-    public void setKeyFastFall(int keyFastFall) { this.keyFastFall = keyFastFall; }
+    public int getKeyJump() { return GameSettings.getInstance().getKeyJump(); }
+    public void setKeyJump(int keyJump) { GameSettings.getInstance().setKeyJump(keyJump); }
 
-    public int getKeyDash() { return keyDash; }
-    public void setKeyDash(int keyDash) { this.keyDash = keyDash; }
+    public int getKeyFastFall() { return GameSettings.getInstance().getKeyFastFall(); }
+    public void setKeyFastFall(int keyFastFall) { GameSettings.getInstance().setKeyFastFall(keyFastFall); }
 
-    public int getKeyRoll() { return keyRoll; }
-    public void setKeyRoll(int keyRoll) { this.keyRoll = keyRoll; }
+    public int getKeyDash() { return GameSettings.getInstance().getKeyDash(); }
+    public void setKeyDash(int keyDash) { GameSettings.getInstance().setKeyDash(keyDash); }
 
-    public int getKeyAttack() { return keyAttack; }
-    public void setKeyAttack(int keyAttack) { this.keyAttack = keyAttack; }
+    public int getKeyRoll() { return GameSettings.getInstance().getKeyRoll(); }
+    public void setKeyRoll(int keyRoll) { GameSettings.getInstance().setKeyRoll(keyRoll); }
+
+    public int getKeyAttack() { return GameSettings.getInstance().getKeyAttack(); }
+    public void setKeyAttack(int keyAttack) { GameSettings.getInstance().setKeyAttack(keyAttack); }
+
+    public int getKeyInteract() { return GameSettings.getInstance().getKeyInteract(); }
+    public void setKeyInteract(int keyInteract) { GameSettings.getInstance().setKeyInteract(keyInteract); }
 }

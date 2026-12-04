@@ -88,7 +88,7 @@ public class LoadingScreen extends ScreenAdapter {
 
         // 4. Once 100% loaded, transition to the game screen (or main menu)
         if (finished) {
-            game.setScreen(new GameScreen(game));
+            game.setScreen(new TitleScreen(game));
             dispose();
         }
     }

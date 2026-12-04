@@ -6,8 +6,6 @@ import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.ui.screens.LoadingScreen;
 
-// main file
-
 public class ShatteringRealmGame extends Game {
 
     private AssetsManager assetsManager;
@@ -15,23 +13,16 @@ public class ShatteringRealmGame extends Game {
 
     @Override
     public void create() {
-<<<<<<< HEAD
-        // Initialize Core Managers
         assetsManager = new AssetsManager();
         audioManager = new AudioManager(assetsManager);
-
-        // Start with the LoadingScreen to asynchronously load assets
         setScreen(new LoadingScreen(this));
     }
 
     @Override
     public void render() {
-        // Update audio transitions (cross-fade, volume smoothing)
         if (audioManager != null) {
             audioManager.update(Gdx.graphics.getDeltaTime());
         }
-
-        // Delegate to active screen render
         super.render();
     }
 
@@ -41,14 +32,13 @@ public class ShatteringRealmGame extends Game {
 
     public AudioManager getAudioManager() {
         return audioManager;
-=======
-        // menu & screens
-        setScreen(new GameScreen(this));
->>>>>>> 552599974a06d9223ee6c36f9edd0af14aad0ece
     }
 
     @Override
     public void dispose() {
+        if (getScreen() != null) {
+            getScreen().dispose();
+        }
         super.dispose();
         if (audioManager != null) {
             audioManager.dispose();
