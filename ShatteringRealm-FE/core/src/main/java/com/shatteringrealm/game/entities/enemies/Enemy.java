@@ -32,6 +32,8 @@ public class Enemy extends CombatTarget {
     private boolean meleeHitDealt = false;
     private boolean detonated = false;
     private boolean pendingDeathBurst = false;
+    private boolean elite = false;
+    private boolean pendingEliteOrbDrop = false;
 
     private final Rectangle meleeHitbox = new Rectangle();
 
@@ -44,6 +46,16 @@ public class Enemy extends CombatTarget {
         this.speed = type.getMoveSpeed();
         this.facingRight = false;
         this.attackTimer = 0.7f + (x % 0.8f);
+    }
+
+    public Enemy configureAsElite(String eliteName, int eliteHp, float scale) {
+        this.elite = true;
+        this.displayName = eliteName;
+        this.width = type.getWidth() * scale;
+        this.height = type.getHeight() * scale;
+        setMaxHp(eliteHp);
+        setHp(eliteHp);
+        return this;
     }
 
     public void updateAI(float dt, Player player, ProjectileManager pm) {
@@ -116,16 +128,17 @@ public class Enemy extends CombatTarget {
         if (inAggro) {
             facingRight = dx >= 0f;
             if (attackTimer <= 0f && pm != null) {
-                attackTimer = type.getAttackCooldown();
+                attackTimer = elite ? type.getAttackCooldown() * 0.82f : type.getAttackCooldown();
                 bombardToggle = !bombardToggle;
                 if (bombardToggle) {
-                    // Arcing twin mortar shells
+                    // Arcing mortar shells (3 for elite Gatekeeper, 2 for standard)
                     float baseAngle = (dx >= 0f) ? 55f : 125f;
-                    for (int i = 0; i < 2; i++) {
-                        float angle = baseAngle + (i == 0 ? -10f : 10f);
+                    int count = elite ? 3 : 2;
+                    for (int i = 0; i < count; i++) {
+                        float spread = elite ? (i - 1) * 11f : (i == 0 ? -10f : 10f);
                         pm.spawnCustom(
                             getCenterX() - 4f, y + height - 6f, 9f, 9f,
-                            215f + i * 35f, angle, 260f, 0f,
+                            215f + i * 28f, baseAngle + spread, 260f, 0f,
                             18, 0, true, 1, 3.4f,
                             WallBehavior.DESTROY, ProjectileEffect.KNOCKBACK, ProjectileType.BULLET,
                             false, this, null
@@ -259,6 +272,9 @@ public class Enemy extends CombatTarget {
             detonated = true;
             pendingDeathBurst = true;
         }
+        if (elite) {
+            pendingEliteOrbDrop = true;
+        }
         super.destroy();
     }
 
@@ -267,6 +283,14 @@ public class Enemy extends CombatTarget {
         pendingDeathBurst = false;
         return true;
     }
+
+    public boolean consumePendingEliteOrbDrop() {
+        if (!pendingEliteOrbDrop) return false;
+        pendingEliteOrbDrop = false;
+        return true;
+    }
+
+    public boolean isElite() { return elite; }
 
     public Rectangle getMeleeHitbox() {
         if (type != EnemyType.BOARDING_BRUISER || meleeActiveTimer <= 0f || meleeHitDealt) {
@@ -320,6 +344,10 @@ public class Enemy extends CombatTarget {
 
         float dx = x + getShakeOffsetX();
         boolean flash = hitFlashTimer > 0f;
+        if (elite) {
+            sr.setColor(flash ? Color.WHITE : Color.GOLD);
+            sr.rect(dx - 2f, y - 1f, width + 4f, height + 3f);
+        }
         sr.setColor(flash ? Color.WHITE : type.getBodyColor());
         sr.rect(dx, y, width, height);
 

@@ -37,4 +37,9 @@ public final class EnemyFactory {
     public static Enemy createBoardingBruiser(float x, float y, float minX, float maxX) {
         return new Enemy(EnemyType.BOARDING_BRUISER, x, y, minX, maxX);
     }
+
+    public static Enemy createChiefEngineerGatekeeper(float x, float y, float minX, float maxX) {
+        return new Enemy(EnemyType.BOMBARDIER_MECH, x, y, minX, maxX)
+            .configureAsElite("Chief Engineer (Gatekeeper)", 210, 1.35f);
+    }
 }

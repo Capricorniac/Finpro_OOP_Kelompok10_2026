@@ -21,7 +21,9 @@ import com.shatteringrealm.game.entities.CombatTarget;
 import com.shatteringrealm.game.entities.HealthOrb;
 import com.shatteringrealm.game.entities.bosses.BattleshipPart;
 import com.shatteringrealm.game.entities.enemies.Enemy;
+import com.shatteringrealm.game.entities.hazards.DeckArtilleryStrike;
 import com.shatteringrealm.game.entities.hazards.ExplosiveBarrel;
+import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
@@ -41,6 +43,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -116,6 +119,22 @@ public class GameScreen extends ScreenAdapter {
     private OverlayState overlayState = OverlayState.NONE;
     private int menuIndex = 0;
 
+    // Camera zoom, hitstop & screen shake
+    private float camBaseX;
+    private float camBaseY;
+    private float hitstopTimer = 0f;
+    private float shakeTimer = 0f;
+    private float shakeDuration = 0f;
+    private float shakeIntensity = 0f;
+    private final Random shakeRng = new Random();
+
+    // Non-blocking lore speech banner & horn onomatopoeia popup
+    private String bannerSpeaker = null;
+    private String bannerText = null;
+    private float bannerTimer = 0f;
+    private String sfxPopupText = null;
+    private float sfxPopupTimer = 0f;
+
     public GameScreen(ShatteringRealmGame game) {
         this(game, LevelType.TRAINING_ROOM, null);
     }
@@ -142,7 +161,7 @@ public class GameScreen extends ScreenAdapter {
         floatingText = new FloatingDamageText();
 
         world = (levelType == LevelType.BATTLESHIP_BOSS)
-            ? new BattleshipBossWorld()
+            ? new BattleshipBossWorld(GameSettings.getInstance().getDifficulty())
             : new TrainingRoomWorld();
 
         player = new Player(world.getSpawnX(), world.getSpawnY());
@@ -153,7 +172,10 @@ public class GameScreen extends ScreenAdapter {
         projectileManager = new ProjectileManager(64);
         inputHandler = new InputHandler();
 
-        updateCamera(1f);
+        camBaseX = Math.max(WORLD_WIDTH / 2f, world.getSpawnX());
+        camBaseY = Math.max(WORLD_HEIGHT / 2f, world.getSpawnY() + 34f);
+        worldCamera.zoom = 1.0f;
+        updateCamera(0f, 1f);
     }
 
     @Override
@@ -187,6 +209,7 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.setProjectionMatrix(uiCamera.combined);
         batch.setProjectionMatrix(uiCamera.combined);
 
+        renderDarkHallwayAmbiance();
         renderHudAndPrompts();
 
         if (overlayState != OverlayState.NONE) {
@@ -207,6 +230,14 @@ public class GameScreen extends ScreenAdapter {
             if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
                 overlayState = OverlayState.PAUSE;
                 menuIndex = 0;
+                return false;
+            }
+
+            if (world instanceof BattleshipBossWorld bossWorld && bossWorld.isCutsceneActive()) {
+                if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.CUTSCENE_MONOLOGUE
+                    && (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE))) {
+                    bossWorld.advanceCutscene();
+                }
                 return false;
             }
 
@@ -317,12 +348,61 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
+    private void triggerHitstop(float duration) {
+        if (duration > this.hitstopTimer) {
+            this.hitstopTimer = duration;
+        }
+    }
+
     private void updateGameplay(float dt) {
+        if (bannerTimer > 0f) bannerTimer = Math.max(0f, bannerTimer - dt);
+        if (sfxPopupTimer > 0f) sfxPopupTimer = Math.max(0f, sfxPopupTimer - dt);
+
+        // 0. Hitstop freeze-frame juice (keeps screen shake & camera alive)
+        if (hitstopTimer > 0f) {
+            hitstopTimer = Math.max(0f, hitstopTimer - dt);
+            updateCamera(dt, Math.min(1f, dt * 8f));
+            return;
+        }
+
         // 1. Update world (moving platforms compute dx/dy first!)
         world.update(dt);
 
-        // 2. Update player & weapon combat
+        // 1b. Cutscene freeze (camera zooms out, Captain talks, turrets rise with shake)
+        if (world instanceof BattleshipBossWorld bossWorld && bossWorld.isCutsceneActive()) {
+            bossWorld.updateBossEncounter(dt, player, projectileManager, GameSettings.getInstance().getDifficulty());
+            if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.CUTSCENE_TURRETS_RISING) {
+                triggerScreenShake(0.18f, 3.8f);
+            }
+            floatingText.update(dt);
+            updateCamera(dt, Math.min(1f, dt * 6f));
+            return;
+        }
+
+        // 1c. Intro hallway lore speech & ship horn triggers
+        if (world instanceof BattleshipBossWorld bossWorld) {
+            BattleshipBossWorld.StoryEvent storyEvent = bossWorld.pollStoryEvent(player);
+            if (storyEvent != null) {
+                bannerSpeaker = storyEvent.speaker;
+                bannerText = storyEvent.text;
+                bannerTimer = 4.4f;
+                if (storyEvent.onomatopoeia != null) {
+                    sfxPopupText = storyEvent.onomatopoeia;
+                    sfxPopupTimer = 2.4f;
+                }
+                if (storyEvent.shakeDuration > 0f) {
+                    triggerScreenShake(storyEvent.shakeDuration, storyEvent.shakeIntensity);
+                }
+            }
+        }
+
+        // 2. Update player, hydraulic jump pads, & weapon combat
         player.update(dt, world);
+        for (JumpPad pad : world.getJumpPads()) {
+            if (pad.tryLaunch(player)) {
+                floatingText.spawn(pad.getCenterX(), pad.getTopY() + 12f, "BOOST!", Color.CYAN);
+            }
+        }
         projectileManager.update(dt, world);
         player.updateWeaponCombat(projectileManager);
 
@@ -330,6 +410,8 @@ public class GameScreen extends ScreenAdapter {
             for (WarAxeWeapon.ParryEvent ev : axe.consumeParryEvents()) {
                 if (ev.perfect) {
                     floatingText.spawn(ev.x, ev.y + 10f, "PERFECT PARRY!", Color.GOLD);
+                    triggerHitstop(0.045f);
+                    triggerScreenShake(0.14f, 2.6f);
                 } else {
                     floatingText.spawn(ev.x, ev.y + 10f, "DEFLECT", Color.LIGHT_GRAY);
                 }
@@ -346,9 +428,22 @@ public class GameScreen extends ScreenAdapter {
             }
         }
 
-        // 4. Update Boss Arena cycle & Phase 2 Bridge
+        // 4. Update Top Deck Mortar Rain, Boss Arena cycle, Phase 2 Bridge & Death Sequence
         if (world instanceof BattleshipBossWorld bossWorld) {
+            bossWorld.updateTopDeckArtillery(dt, player, GameSettings.getInstance().getDifficulty());
             bossWorld.updateBossEncounter(dt, player, projectileManager, GameSettings.getInstance().getDifficulty());
+
+            if (bossWorld.consumePendingClearProjectiles()) {
+                projectileManager.clear();
+                bannerSpeaker = "CAPTAIN (COMMAND BRIDGE)";
+                bannerText = "[Placeholder] Tch—this isn't over! We'll meet in the next realm!!";
+                bannerTimer = 3.2f;
+            }
+            float[] blastPt = bossWorld.pollBridgeExplosionPoint(dt);
+            if (blastPt != null) {
+                activeBlasts.add(new BlastVisual(blastPt[0], blastPt[1], 42f));
+                triggerScreenShake(0.24f, 4.8f);
+            }
         }
 
         // 5. Resolve player weapon/projectile hits vs targets & barrel explosions
@@ -368,8 +463,8 @@ public class GameScreen extends ScreenAdapter {
             }
         }
 
-        // 8. Update camera (locks to fixed screen in Boss Arena)
-        updateCamera(Math.min(1f, dt * 10f));
+        // 8. Update camera (locks & zooms out in Boss Arena + applies screen shake)
+        updateCamera(dt, Math.min(1f, dt * 8f));
 
         // 9. Check Game Over / Stage Clear
         if (player.isDead()) {
@@ -445,6 +540,11 @@ public class GameScreen extends ScreenAdapter {
             floatingText.spawnDamage(textX, textY, result.damageDealt);
             if (result.destroyed) {
                 floatingText.spawn(textX, textY + 14f, "DESTROYED!", Color.ORANGE);
+                if (target instanceof BattleshipPart part && part.getPartType() == BattleshipPart.PartType.TURRET) {
+                    activeBlasts.add(new BlastVisual(target.getCenterX(), target.getCenterY(), 34f));
+                    triggerHitstop(0.055f);
+                    triggerScreenShake(0.28f, 4.2f);
+                }
             }
         }
     }
@@ -471,6 +571,10 @@ public class GameScreen extends ScreenAdapter {
             if (enemy.consumePendingDeathBurst()) {
                 enemy.spawnDeathBurst(projectileManager);
             }
+            if (enemy.consumePendingEliteOrbDrop()) {
+                world.spawnHealthOrb(enemy.getCenterX() - HealthOrb.SIZE / 2f,
+                    enemy.getY() + 4f, 35);
+            }
         }
     }
 
@@ -478,6 +582,8 @@ public class GameScreen extends ScreenAdapter {
         float cx = source.getCenterX();
         float cy = source.getCenterY();
         activeBlasts.add(new BlastVisual(cx, cy, ExplosiveBarrel.BLAST_RADIUS));
+        triggerHitstop(0.035f);
+        triggerScreenShake(0.22f, 3.5f);
         floatingText.spawn(cx, cy + 16f, "BOOM!", Color.ORANGE);
 
         for (CombatTarget other : world.getCombatTargets()) {
@@ -532,7 +638,27 @@ public class GameScreen extends ScreenAdapter {
             }
         }
 
-        // 4. Health Orbs
+        // 4. Top Deck Mortar Rain impacts
+        if (world instanceof BattleshipBossWorld bossWorld) {
+            float pCenterX = hurtbox.x + hurtbox.width / 2f;
+            float pCenterY = hurtbox.y + hurtbox.height / 2f;
+            for (DeckArtilleryStrike strike : bossWorld.getDeckStrikes()) {
+                if (strike.consumeImpact()) {
+                    activeBlasts.add(new BlastVisual(strike.getTargetX(), strike.getImpactY(), strike.getBlastRadius()));
+                    triggerScreenShake(0.22f, 3.4f);
+                    float dist = (float) Math.hypot(pCenterX - strike.getTargetX(), pCenterY - strike.getImpactY());
+                    if (dist <= strike.getBlastRadius()) {
+                        int dealt = player.takeDamage(strike.getDamage());
+                        if (dealt > 0) {
+                            floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 10f,
+                                "-" + dealt, Color.SALMON);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Health Orbs
         Rectangle playerBounds = player.getBounds();
         for (HealthOrb orb : world.getHealthOrbs()) {
             if (orb.isActive() && orb.getBounds().overlaps(playerBounds)) {
@@ -544,13 +670,23 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
-    private void updateCamera(float lerp) {
+    private void triggerScreenShake(float duration, float intensity) {
+        if (intensity >= this.shakeIntensity || this.shakeTimer <= 0f) {
+            this.shakeDuration = Math.max(0.01f, duration);
+            this.shakeTimer = duration;
+            this.shakeIntensity = intensity;
+        }
+    }
+
+    private void updateCamera(float dt, float lerp) {
         float targetX;
         float targetY;
+        float targetZoom = 1.0f;
 
         if (world instanceof BattleshipBossWorld bossWorld && bossWorld.isBossArenaLocked()) {
             targetX = bossWorld.getBossCamX();
             targetY = bossWorld.getBossCamY();
+            targetZoom = bossWorld.getBossZoom();
         } else {
             float minX = WORLD_WIDTH / 2f;
             float maxX = Math.max(minX, world.getWorldWidth() - WORLD_WIDTH / 2f);
@@ -561,9 +697,39 @@ public class GameScreen extends ScreenAdapter {
             targetY = Math.max(minY, Math.min(player.getY() + 34f, maxY));
         }
 
-        worldCamera.position.x += (targetX - worldCamera.position.x) * lerp;
-        worldCamera.position.y += (targetY - worldCamera.position.y) * lerp;
+        camBaseX += (targetX - camBaseX) * lerp;
+        camBaseY += (targetY - camBaseY) * lerp;
+        worldCamera.zoom += (targetZoom - worldCamera.zoom) * lerp;
+
+        float offsetX = 0f;
+        float offsetY = 0f;
+        if (shakeTimer > 0f) {
+            shakeTimer = Math.max(0f, shakeTimer - dt);
+            float amp = shakeIntensity * (shakeTimer / Math.max(0.01f, shakeDuration));
+            offsetX = (shakeRng.nextFloat() * 2f - 1f) * amp;
+            offsetY = (shakeRng.nextFloat() * 2f - 1f) * amp;
+        }
+
+        worldCamera.position.set(camBaseX + offsetX, camBaseY + offsetY, 0f);
         worldCamera.update();
+    }
+
+    private void renderDarkHallwayAmbiance() {
+        if (!(world instanceof BattleshipBossWorld bossWorld)) return;
+        float hallEnd = bossWorld.getIntroHallwayEndX();
+        if (player.getX() >= hallEnd || player.getY() >= 220f) return;
+
+        float fade = Math.max(0f, Math.min(1f, (hallEnd - player.getX()) / 240f));
+        float alpha = 0.36f * fade;
+        if (alpha <= 0.01f) return;
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        shapeRenderer.setColor(0f, 0f, 0.03f, alpha);
+        shapeRenderer.rect(0f, 0f, UI_WIDTH, UI_HEIGHT);
+        shapeRenderer.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
     private void renderBlastVisuals() {
@@ -642,9 +808,11 @@ public class GameScreen extends ScreenAdapter {
 
         String zone = world.getZoneName(player.getX(), player.getY());
         String weaponName = player.hasWeapon() ? formatWeaponName(player.getWeapon().getType()) : "None";
+        String runInfo = (world instanceof BattleshipBossWorld bw)
+            ? "   |   " + settings.getDifficulty().getDisplayName() + "   |   Seed: " + bw.getSeedLabel()
+            : "";
         drawLeftText(zone, 30f, UI_HEIGHT - 64f, 1.25f, Color.WHITE);
-        drawLeftText("Weapon: " + weaponName
-            + (levelType == LevelType.BATTLESHIP_BOSS ? "   |   Difficulty: " + settings.getDifficulty().getDisplayName() : ""),
+        drawLeftText("Weapon: " + weaponName + runInfo,
             30f, UI_HEIGHT - 92f, 1.15f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
         drawLeftText(interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
             30f, UI_HEIGHT - 118f, 1.0f, Color.LIGHT_GRAY);
@@ -678,7 +846,16 @@ public class GameScreen extends ScreenAdapter {
             BattleshipPart bridge = bossWorld.getCommandBridge();
             String bridgeStatus;
             Color statusColor;
-            if (rem > 0) {
+            if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.CUTSCENE_MONOLOGUE) {
+                bridgeStatus = "CAPTAIN DETECTED — COMMAND BRIDGE LOCKED";
+                statusColor = Color.ORANGE;
+            } else if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.CUTSCENE_TURRETS_RISING) {
+                bridgeStatus = "ALERT: DEPLOYING ALL " + total + " BATTERIES!";
+                statusColor = Color.SALMON;
+            } else if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.BRIDGE_DESTROYING) {
+                bridgeStatus = "COMMAND BRIDGE CRITICAL — CAPTAIN ESCAPING!";
+                statusColor = Color.GOLD;
+            } else if (rem > 0) {
                 if (bossWorld.isBossArenaLocked() && bossWorld.isVulnerablePhase()) {
                     bridgeStatus = "TURRETS VULNERABLE! (" + rem + "/" + total + " LEFT) — ATTACK GOLD TURRETS!";
                     statusColor = Color.GOLD;
@@ -692,7 +869,7 @@ public class GameScreen extends ScreenAdapter {
             }
             drawCenteredText(bridgeStatus, UI_WIDTH / 2f + 160f, UI_HEIGHT - 24f, 1.2f, statusColor);
 
-            if (bossWorld.isBossArenaLocked()) {
+            if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.PHASE_1_TURRETS) {
                 for (BattleshipPart turret : bossWorld.getTurrets()) {
                     if (turret.isActive() && turret.getTurretState() == BattleshipPart.TurretState.VULNERABLE) {
                         drawWorldText("VULNERABLE!", turret.getCenterX(),
@@ -702,9 +879,74 @@ public class GameScreen extends ScreenAdapter {
             }
         }
 
+        // Ship horn onomatopoeia or Captain maniacal laugh popup
+        String activeSfx = null;
+        Color sfxColor = Color.GOLD;
+        if (world instanceof BattleshipBossWorld bossWorld && bossWorld.getActiveLaughText() != null) {
+            activeSfx = bossWorld.getActiveLaughText();
+            sfxColor = Color.SALMON;
+        } else if (sfxPopupTimer > 0f && sfxPopupText != null) {
+            activeSfx = sfxPopupText;
+            sfxColor = Color.YELLOW;
+        }
+        if (activeSfx != null) {
+            float jx = (shakeRng.nextFloat() * 2f - 1f) * 6f;
+            float jy = (shakeRng.nextFloat() * 2f - 1f) * 4f;
+            drawCenteredText(activeSfx, UI_WIDTH / 2f + jx, UI_HEIGHT - 165f + jy, 2.7f, Color.BLACK);
+            drawCenteredText(activeSfx, UI_WIDTH / 2f + jx - 2f, UI_HEIGHT - 163f + jy, 2.7f, sfxColor);
+        }
+
         // Floating damage numbers
         floatingText.render(batch, font, worldViewport, uiViewport);
 
+        batch.end();
+
+        // Bottom RPG Dialogue Banner (Cutscene Monologue or Intro Hallway Lore)
+        String activeSpeaker = null;
+        String activeLine = null;
+        String promptHint = null;
+        if (world instanceof BattleshipBossWorld bossWorld
+            && bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.CUTSCENE_MONOLOGUE) {
+            activeSpeaker = bossWorld.getCurrentMonologueSpeaker();
+            activeLine = bossWorld.getCurrentMonologueText();
+            promptHint = "ENTER / SPACE: Next";
+        } else if (bannerTimer > 0f && bannerText != null) {
+            activeSpeaker = bannerSpeaker;
+            activeLine = bannerText;
+        }
+        if (activeLine != null) {
+            renderDialogueBanner(activeSpeaker, activeLine, promptHint);
+        }
+    }
+
+    private void renderDialogueBanner(String speaker, String text, String hint) {
+        float boxW = 920f;
+        float boxH = 112f;
+        float boxX = (UI_WIDTH - boxW) / 2f;
+        float boxY = 26f;
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        shapeRenderer.setColor(0.05f, 0.06f, 0.11f, 0.88f);
+        shapeRenderer.rect(boxX, boxY, boxW, boxH);
+        shapeRenderer.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(Color.WHITE);
+        shapeRenderer.rect(boxX, boxY, boxW, boxH);
+        shapeRenderer.rect(boxX + 3f, boxY + 3f, boxW - 6f, boxH - 6f);
+        shapeRenderer.end();
+
+        batch.begin();
+        if (speaker != null) {
+            drawLeftText(speaker, boxX + 24f, boxY + boxH - 18f, 1.25f, Color.GOLD);
+        }
+        drawLeftText(text, boxX + 24f, boxY + boxH - 54f, 1.35f, Color.WHITE);
+        if (hint != null) {
+            drawLeftText(hint, boxX + boxW - 210f, boxY + 24f, 1.05f, Color.LIGHT_GRAY);
+        }
         batch.end();
     }
 

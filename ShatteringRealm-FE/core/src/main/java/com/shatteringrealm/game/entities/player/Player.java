@@ -91,11 +91,12 @@ public class Player {
     // movement lock
     private float movementLockTimer;
 
-    // one-way platform drop-through
+    // one-way platform drop-through & jump pad launch protect
     private GameWorld.Platform standingPlatform;
     private GameWorld.Platform ignoredPlatform;
     private float dropThroughTimer;
     private boolean dropThroughRequested;
+    private float launchProtectTimer = 0f;
 
     public Player(float startX, float startY) {
         this.x = startX;
@@ -143,6 +144,16 @@ public class Player {
         }
     }
 
+    public void launchUpward(float velocity) {
+        this.vy = velocity;
+        this.grounded = false;
+        this.standingPlatform = null;
+        this.dashing = false;
+        this.rolling = false;
+        this.coyoteTimer = 0f;
+        this.launchProtectTimer = 0.35f;
+    }
+
     public void attack(ProjectileManager projectileManager) {
         if (weapon != null && !rolling && !dashing && !wallSliding) {
             weapon.attack(this, projectileManager);
@@ -188,6 +199,7 @@ public class Player {
         if (wallJumpLockTimer > 0) wallJumpLockTimer -= dt;
         if (movementLockTimer > 0) movementLockTimer = Math.max(0f, movementLockTimer - dt);
         if (postHitIFrameTimer > 0) postHitIFrameTimer = Math.max(0f, postHitIFrameTimer - dt);
+        if (launchProtectTimer > 0) launchProtectTimer = Math.max(0f, launchProtectTimer - dt);
         if (dropThroughTimer > 0) {
             dropThroughTimer = Math.max(0f, dropThroughTimer - dt);
             if (dropThroughTimer <= 0f) {
@@ -302,7 +314,7 @@ public class Player {
             }
 
             // jump cut: if player releases jump while ascending, reduce upward velocity
-            if (!jumpHeld && vy > 0) {
+            if (!jumpHeld && vy > 0 && launchProtectTimer <= 0f) {
                 vy *= JUMP_CUT_MULT;
             }
         }
@@ -504,6 +516,7 @@ public class Player {
 
     public float getX() { return x + WIDTH / 2f; }
     public float getY() { return y; }
+    public float getVy() { return vy; }
     public int getHp() { return hp; }
     public int getMaxHp() { return maxHp; }
     public float getHpPercent() { return maxHp > 0 ? (float) hp / maxHp : 0f; }

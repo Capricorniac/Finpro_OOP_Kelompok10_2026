@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.CombatTarget;
 import com.shatteringrealm.game.entities.HealthOrb;
 import com.shatteringrealm.game.entities.enemies.Enemy;
+import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -27,6 +28,7 @@ public class GameWorld {
     protected final List<Platform> platforms = new ArrayList<>();
     protected final List<CombatTarget> combatTargets = new ArrayList<>();
     protected final List<TimedHazard> hazards = new ArrayList<>();
+    protected final List<JumpPad> jumpPads = new ArrayList<>();
     protected final List<HealthOrb> healthOrbs = new ArrayList<>();
     protected final List<Enemy> enemies = new ArrayList<>();
 
@@ -49,6 +51,9 @@ public class GameWorld {
         }
         for (TimedHazard hazard : hazards) {
             hazard.update(dt);
+        }
+        for (JumpPad pad : jumpPads) {
+            pad.update(dt);
         }
         Iterator<HealthOrb> orbIter = healthOrbs.iterator();
         while (orbIter.hasNext()) {
@@ -114,10 +119,13 @@ public class GameWorld {
     }
 
     protected void renderWorldDetails(ShapeRenderer sr) {
-        if (!hazards.isEmpty() || !healthOrbs.isEmpty() || !combatTargets.isEmpty()) {
+        if (!hazards.isEmpty() || !jumpPads.isEmpty() || !healthOrbs.isEmpty() || !combatTargets.isEmpty()) {
             sr.begin(ShapeRenderer.ShapeType.Filled);
             for (TimedHazard hazard : hazards) {
                 hazard.renderDebug(sr);
+            }
+            for (JumpPad pad : jumpPads) {
+                pad.renderDebug(sr);
             }
             for (HealthOrb orb : healthOrbs) {
                 if (orb.isActive()) {
@@ -179,6 +187,7 @@ public class GameWorld {
     public List<Platform> getPlatforms() { return platforms; }
     public List<CombatTarget> getCombatTargets() { return combatTargets; }
     public List<TimedHazard> getHazards() { return hazards; }
+    public List<JumpPad> getJumpPads() { return jumpPads; }
     public List<HealthOrb> getHealthOrbs() { return healthOrbs; }
     public List<Enemy> getEnemies() { return enemies; }
     public float getWorldWidth() { return worldWidth; }
