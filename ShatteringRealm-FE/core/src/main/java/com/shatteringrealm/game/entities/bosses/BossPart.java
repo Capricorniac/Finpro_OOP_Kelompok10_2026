@@ -1,8 +1,11 @@
 package com.shatteringrealm.game.entities.bosses;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.CombatTarget;
+import com.shatteringrealm.game.entities.EntitySprite;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
@@ -10,54 +13,72 @@ import com.shatteringrealm.game.entities.projectiles.WallBehavior;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.ProjectileManager;
 
-/**
- * Destructible part of the Land Battleship boss (5 Turret types + centered Command Bridge).
- *
- * <p>Turrets cycle through INACTIVE (invulnerable), FIRING (bullet-hell active),
- * and VULNERABLE (open exposed window taking 1.5x damage before the next turret cycle).</p>
- */
-public class BattleshipPart extends CombatTarget {
+// reusable destructible boss module supporting custom sprites, stats, and attack patterns
+public class BossPart extends CombatTarget {
 
     public enum PartType {
         TURRET,
-        COMMAND_BRIDGE
+        CORE
     }
 
-    public enum TurretKind {
+    public enum AttackPattern {
         TWIN_SPREAD,
         SPIRAL_RING,
         RAILGUN,
         ARTILLERY_MORTAR,
         FLAK_WAVE,
-        BRIDGE
+        CORE_PHASE
     }
 
-    public enum TurretState {
+    public enum PartState {
         INACTIVE,
         FIRING,
         VULNERABLE
     }
 
+    private final BossPartSpec spec;
+    private final EntitySprite entitySprite;
     private final PartType partType;
-    private final TurretKind kind;
+    private final AttackPattern attackPattern;
     private final boolean faceLeft;
 
-    private TurretState turretState = TurretState.INACTIVE;
+    private PartState partState = PartState.INACTIVE;
     private float riseProgress = 1.0f;
     private float shotTimer = 0.4f;
     private float telegraphTimer = 0f;
     private float aimAngleDeg = 180f;
     private float spiralAngle = 0f;
 
-    // Phase 2 Command Bridge attack cycle
-    private int bridgePatternIndex = 0;
-    private float bridgePatternTimer = 0f;
+    private int corePatternIndex = 0;
+    private float corePatternTimer = 0f;
 
-    public BattleshipPart(float x, float y, float width, float height, int hp,
-                          String displayName, PartType partType, TurretKind kind, boolean faceLeft) {
-        super(x, y, width, height, hp, displayName);
-        this.partType = partType;
-        this.kind = kind;
+    public BossPart(float x, float y, float width, float height, int hp,
+                    String displayName, PartType partType, AttackPattern attackPattern, boolean faceLeft) {
+        this(x, y, width, height, hp, displayName, partType, attackPattern, faceLeft, EntitySprite.none());
+    }
+
+    public BossPart(float x, float y, float width, float height, int hp,
+                    String displayName, PartType partType, AttackPattern attackPattern,
+                    boolean faceLeft, EntitySprite sprite) {
+        this(
+            new BossPartSpec(sprite, displayName, partType, attackPattern, width, height, hp,
+                1.0f, 1.5f, 444f, null),
+            x, y, faceLeft
+        );
+    }
+
+    public BossPart(BossPartSpec spec, float x, float y, boolean faceLeft) {
+        super(
+            x, y,
+            (spec != null ? spec : BossPartSpec.core("Boss Core", 80f, 94f, 300, EntitySprite.none())).getWidth(),
+            (spec != null ? spec : BossPartSpec.core("Boss Core", 80f, 94f, 300, EntitySprite.none())).getHeight(),
+            (spec != null ? spec : BossPartSpec.core("Boss Core", 80f, 94f, 300, EntitySprite.none())).getMaxHp(),
+            (spec != null ? spec : BossPartSpec.core("Boss Core", 80f, 94f, 300, EntitySprite.none())).getDisplayName()
+        );
+        this.spec = (spec != null) ? spec : BossPartSpec.core("Boss Core", 80f, 94f, 300, EntitySprite.none());
+        this.entitySprite = this.spec.getSprite();
+        this.partType = this.spec.getPartType();
+        this.attackPattern = this.spec.getAttackPattern();
         this.faceLeft = faceLeft;
         this.invulnerable = true;
     }
@@ -70,14 +91,14 @@ public class BattleshipPart extends CombatTarget {
         this.riseProgress = Math.max(0f, Math.min(1f, riseProgress));
     }
 
-    public void setTurretState(TurretState newState) {
-        if (this.turretState == newState) return;
-        this.turretState = newState;
-        this.invulnerable = (newState == TurretState.INACTIVE);
-        if (newState == TurretState.FIRING) {
+    public void setPartState(PartState newState) {
+        if (this.partState == newState) return;
+        this.partState = newState;
+        this.invulnerable = (newState == PartState.INACTIVE);
+        if (newState == PartState.FIRING) {
             this.shotTimer = 0.35f;
             this.telegraphTimer = 0f;
-        } else if (newState == TurretState.VULNERABLE || newState == TurretState.INACTIVE) {
+        } else if (newState == PartState.VULNERABLE || newState == PartState.INACTIVE) {
             this.telegraphTimer = 0f;
         }
     }
@@ -88,36 +109,39 @@ public class BattleshipPart extends CombatTarget {
             return new HitResult(false, false, 0, false);
         }
         int effectiveDamage = damage;
-        if (partType == PartType.TURRET && turretState == TurretState.VULNERABLE) {
-            effectiveDamage = Math.round(damage * 1.5f);
+        if (partType == PartType.TURRET && partState == PartState.VULNERABLE) {
+            effectiveDamage = Math.round(damage * spec.getVulnerableDamageMult());
         }
         return super.receiveHit(effectiveDamage);
     }
 
-    // ══════════════════════════════════════════════════════════════
-    //  TURRET ATTACK PATTERNS (PHASE 1)
-    // ══════════════════════════════════════════════════════════════
+    private int scaleDamage(int baseDamage) {
+        return Math.max(1, Math.round(baseDamage * spec.getDamageMultiplier()));
+    }
+
+    // phase 1 turret patterns
 
     public void updateTurretAttack(float dt, Player player, ProjectileManager pm, float fireRateMult) {
         if (!active || player == null || pm == null
-            || turretState != TurretState.FIRING || riseProgress < 0.99f) return;
+            || partState != PartState.FIRING || riseProgress < 0.99f) return;
 
         float dx = player.getX() - getCenterX();
         float dy = (player.getY() + Player.HEIGHT * 0.5f) - getCenterY();
         float aimed = (float) Math.toDegrees(Math.atan2(dy, dx));
 
-        if (kind == TurretKind.RAILGUN) {
+        if (attackPattern == AttackPattern.RAILGUN) {
             if (telegraphTimer > 0f) {
                 telegraphTimer -= dt;
                 if (telegraphTimer > 0.25f) {
                     aimAngleDeg = aimed;
                 }
                 if (telegraphTimer <= 0f) {
+                    int dmg = scaleDamage(26);
                     for (int i = -1; i <= 1; i++) {
                         pm.spawnCustom(
                             getCenterX() - 5f, getCenterY() - 3f, 13f, 6f,
                             310f, aimAngleDeg + i * 7f, 0f, 0f,
-                            26, 0, true, 1, 2.6f,
+                            dmg, 0, true, 1, 2.6f,
                             WallBehavior.DESTROY_ON_WALL, ProjectileEffect.NONE, ProjectileType.BULLET,
                             false, this, null
                         );
@@ -137,14 +161,14 @@ public class BattleshipPart extends CombatTarget {
         shotTimer -= dt;
         if (shotTimer > 0f) return;
 
-        switch (kind) {
+        switch (attackPattern) {
             case TWIN_SPREAD -> {
-                // Small rapid-fire twin spread (3 turrets share the screen)
+                int dmg = scaleDamage(10);
                 for (int i = -1; i <= 1; i++) {
                     pm.spawnCustom(
                         getCenterX() - 2.5f, getCenterY() - 2.5f, 5.5f, 5.5f,
                         170f, aimed + i * 11f, 0f, 0f,
-                        10, 0, true, 1, 3.2f,
+                        dmg, 0, true, 1, 3.2f,
                         WallBehavior.PASS_THROUGH, ProjectileEffect.NONE, ProjectileType.BULLET,
                         false, this, null
                     );
@@ -152,13 +176,14 @@ public class BattleshipPart extends CombatTarget {
                 shotTimer = 0.72f / fireRateMult;
             }
             case SPIRAL_RING -> {
+                int dmg = scaleDamage(12);
                 int count = 10;
                 float step = 360f / count;
                 for (int i = 0; i < count; i++) {
                     pm.spawnCustom(
                         getCenterX() - 3f, getCenterY() - 3f, 7f, 7f,
                         108f, spiralAngle + i * step, 0f, 0f,
-                        12, 0, true, 1, 4.2f,
+                        dmg, 0, true, 1, 4.2f,
                         WallBehavior.PASS_THROUGH, ProjectileEffect.NONE, ProjectileType.MAGIC_PARTICLE,
                         false, this, null
                     );
@@ -167,13 +192,13 @@ public class BattleshipPart extends CombatTarget {
                 shotTimer = 0.88f / fireRateMult;
             }
             case ARTILLERY_MORTAR -> {
-                // Heavy singular artillery barrage
+                int dmg = scaleDamage(20);
                 float baseDir = (dx >= 0f) ? 60f : 120f;
                 for (int i = -1; i <= 1; i++) {
                     pm.spawnCustom(
                         getCenterX() - 5f, y + height, 11f, 11f,
                         230f + i * 30f, baseDir + i * 11f, 250f, 0f,
-                        20, 0, true, 1, 3.8f,
+                        dmg, 0, true, 1, 3.8f,
                         WallBehavior.DESTROY, ProjectileEffect.KNOCKBACK, ProjectileType.BULLET,
                         false, this, null
                     );
@@ -181,12 +206,12 @@ public class BattleshipPart extends CombatTarget {
                 shotTimer = 1.25f / fireRateMult;
             }
             case FLAK_WAVE -> {
-                // Lighter rapid flak fan (2 turrets share the screen)
+                int dmg = scaleDamage(11);
                 for (int i = -2; i <= 2; i++) {
                     pm.spawnCustom(
                         getCenterX() - 3f, getCenterY() - 3f, 6.5f, 6.5f,
                         145f + Math.abs(i) * 14f, aimed + i * 14f, 0f, 35f,
-                        11, 0, true, 1, 3.2f,
+                        dmg, 0, true, 1, 3.2f,
                         WallBehavior.PASS_THROUGH, ProjectileEffect.ARCANE, ProjectileType.MAGIC_PARTICLE,
                         false, this, null
                     );
@@ -197,11 +222,9 @@ public class BattleshipPart extends CombatTarget {
         }
     }
 
-    // ══════════════════════════════════════════════════════════════
-    //  COMMAND BRIDGE PHASE 2 ATTACKS (SCALED BY DIFFICULTY)
-    // ══════════════════════════════════════════════════════════════
+    // phase 2 core patterns
 
-    public void updateBridgePhaseAttack(float dt, Player player, ProjectileManager pm, Difficulty difficulty) {
+    public void updateCorePhaseAttack(float dt, Player player, ProjectileManager pm, Difficulty difficulty) {
         if (!active || invulnerable || player == null || pm == null) return;
 
         float speedMult;
@@ -221,10 +244,10 @@ public class BattleshipPart extends CombatTarget {
             }
         }
 
-        bridgePatternTimer += dt;
-        if (bridgePatternTimer >= 4.2f) {
-            bridgePatternTimer = 0f;
-            bridgePatternIndex = (bridgePatternIndex + 1) % 3;
+        corePatternTimer += dt;
+        if (corePatternTimer >= 4.2f) {
+            corePatternTimer = 0f;
+            corePatternIndex = (corePatternIndex + 1) % 3;
             telegraphTimer = 0f;
             shotTimer = 0.25f;
         }
@@ -233,17 +256,17 @@ public class BattleshipPart extends CombatTarget {
         float dy = (player.getY() + Player.HEIGHT * 0.5f) - getCenterY();
         float aimed = (float) Math.toDegrees(Math.atan2(dy, dx));
 
-        if (bridgePatternIndex == 0) {
-            // Pattern A: Rotating Dual Spiral Curtain
+        if (corePatternIndex == 0) {
             shotTimer -= dt;
             if (shotTimer <= 0f) {
+                int dmg = scaleDamage(15);
                 int arms = 8;
                 float step = 360f / arms;
                 for (int i = 0; i < arms; i++) {
                     pm.spawnCustom(
                         getCenterX() - 4f, getCenterY() - 4f, 8f, 8f,
                         115f * speedMult, spiralAngle + i * step, 0f, 0f,
-                        15, 0, true, 1, 4.2f,
+                        dmg, 0, true, 1, 4.2f,
                         WallBehavior.PASS_THROUGH, ProjectileEffect.ARCANE, ProjectileType.MAGIC_PARTICLE,
                         false, this, null
                     );
@@ -251,15 +274,15 @@ public class BattleshipPart extends CombatTarget {
                 spiralAngle = (spiralAngle + 19f) % 360f;
                 shotTimer = 0.52f / rateMult;
             }
-        } else if (bridgePatternIndex == 1) {
-            // Pattern B: Aimed 5-Way Fan + Parryable High-Velocity Rail Bolt
+        } else if (corePatternIndex == 1) {
             shotTimer -= dt;
             if (shotTimer <= 0f) {
+                int fanDmg = scaleDamage(16);
                 for (int i = -2; i <= 2; i++) {
                     pm.spawnCustom(
                         getCenterX() - 3f, getCenterY() - 3f, 7f, 7f,
                         165f * speedMult, aimed + i * 14f, 0f, 0f,
-                        16, 0, true, 1, 3.2f,
+                        fanDmg, 0, true, 1, 3.2f,
                         WallBehavior.PASS_THROUGH, ProjectileEffect.NONE, ProjectileType.BULLET,
                         false, this, null
                     );
@@ -267,29 +290,31 @@ public class BattleshipPart extends CombatTarget {
                 pm.spawnCustom(
                     getCenterX() - 5f, getCenterY() - 2f, 12f, 5f,
                     260f * speedMult, aimed, 0f, 0f,
-                    24, 0, true, 1, 2.8f,
+                    scaleDamage(24), 0, true, 1, 2.8f,
                     WallBehavior.PASS_THROUGH, ProjectileEffect.NONE, ProjectileType.BULLET,
                     false, this, null
                 );
                 shotTimer = 0.92f / rateMult;
             }
         } else {
-            // Pattern C: Cross-Deck Arcing Artillery + Left/Right Shockwaves
             shotTimer -= dt;
             if (shotTimer <= 0f) {
+                int mortarDmg = scaleDamage(18);
+                int waveDmg = scaleDamage(20);
+                float floorY = spec.getShockwaveFloorY();
                 for (int side = -1; side <= 1; side += 2) {
                     float mortarAngle = (side < 0) ? 122f : 58f;
                     pm.spawnCustom(
                         getCenterX() - 4f, y + height - 8f, 9f, 9f,
                         220f * speedMult, mortarAngle, 250f, 0f,
-                        18, 0, true, 1, 3.5f,
+                        mortarDmg, 0, true, 1, 3.5f,
                         WallBehavior.DESTROY, ProjectileEffect.KNOCKBACK, ProjectileType.BULLET,
                         false, this, null
                     );
                     pm.spawnCustom(
-                        getCenterX() - 7f, 444f, 14f, 18f,
+                        getCenterX() - 7f, floorY, 14f, 18f,
                         165f * speedMult, side < 0 ? 180f : 0f, 0f, 0f,
-                        20, -1, false, 2, 2.4f,
+                        waveDmg, -1, false, 2, 2.4f,
                         WallBehavior.DESTROY_ON_WALL, ProjectileEffect.KNOCKBACK, ProjectileType.SHOCKWAVE,
                         false, this, null
                     );
@@ -299,13 +324,11 @@ public class BattleshipPart extends CombatTarget {
         }
     }
 
-    // ══════════════════════════════════════════════════════════════
-    //  TELEGRAPHS & VISUALS
-    // ══════════════════════════════════════════════════════════════
+    // telegraphs and rendering
 
     public void renderTelegraphs(ShapeRenderer sr) {
         if (!active || sr == null) return;
-        if (kind == TurretKind.RAILGUN && turretState == TurretState.FIRING && telegraphTimer > 0f) {
+        if (attackPattern == AttackPattern.RAILGUN && partState == PartState.FIRING && telegraphTimer > 0f) {
             sr.begin(ShapeRenderer.ShapeType.Line);
             boolean urgent = telegraphTimer <= 0.25f;
             sr.setColor(urgent ? Color.WHITE : Color.RED);
@@ -317,9 +340,27 @@ public class BattleshipPart extends CombatTarget {
         }
     }
 
+    public boolean hasSprite() {
+        return entitySprite != null && entitySprite.hasSprite();
+    }
+
+    public void renderSprite(SpriteBatch batch) {
+        if (!active || batch == null) return;
+        if (partType == PartType.TURRET && riseProgress <= 0.02f) return;
+
+        TextureRegion region = entitySprite.resolve();
+        if (region == null) return;
+
+        float dx = x + getShakeOffsetX();
+        float visibleH = (partType == PartType.TURRET) ? height * riseProgress : height;
+        float drawX = faceLeft ? (dx + width) : dx;
+        float drawW = faceLeft ? -width : width;
+        batch.draw(region, drawX, y, drawW, visibleH);
+    }
+
     @Override
     public void renderDebug(ShapeRenderer sr) {
-        if (!active || sr == null) return;
+        if (!active || sr == null || hasSprite()) return;
 
         float dx = x + getShakeOffsetX();
         boolean flash = hitFlashTimer > 0f;
@@ -328,13 +369,12 @@ public class BattleshipPart extends CombatTarget {
         if (partType == PartType.TURRET) {
             renderTurret(sr, dx, flash, shieldFlash);
         } else {
-            renderCommandBridge(sr, dx, flash, shieldFlash);
+            renderCore(sr, dx, flash, shieldFlash);
         }
     }
 
     private void renderTurret(ShapeRenderer sr, float dx, boolean flash, boolean shieldFlash) {
         if (riseProgress <= 0.02f) {
-            // Draw closed armored deck hatch plate before rising
             sr.setColor(new Color(0.24f, 0.27f, 0.34f, 1f));
             sr.rect(dx - 3f, y - 2f, width + 6f, 5f);
             return;
@@ -343,44 +383,39 @@ public class BattleshipPart extends CombatTarget {
         float visibleH = height * riseProgress;
         float drawY = y;
 
-        // Closed armored lock frame when INACTIVE, gold glow frame when VULNERABLE
         if (riseProgress >= 0.99f) {
-            if (turretState == TurretState.INACTIVE) {
+            if (partState == PartState.INACTIVE) {
                 sr.setColor(shieldFlash ? Color.WHITE : new Color(0.24f, 0.42f, 0.56f, 1f));
                 sr.rect(dx - 2f, drawY - 1f, width + 4f, visibleH + 3f);
-            } else if (turretState == TurretState.VULNERABLE) {
+            } else if (partState == PartState.VULNERABLE) {
                 float pulse = 0.72f + 0.28f * (float) Math.sin(stateTime * 14f);
                 sr.setColor(new Color(1f, 0.85f * pulse, 0.15f, 1f));
                 sr.rect(dx - 3f, drawY - 1f, width + 6f, visibleH + 4f);
             }
         }
 
-        // Mounting base
         sr.setColor(flash ? Color.WHITE : new Color(0.30f, 0.33f, 0.40f, 1f));
         sr.rect(dx, drawY, width, visibleH * 0.45f);
 
-        // Housing dome
-        Color housingColor = switch (turretState) {
+        Color housingColor = switch (partState) {
             case INACTIVE -> new Color(0.32f, 0.36f, 0.42f, 1f);
-            case FIRING -> new Color(0.55f, 0.44f, 0.48f, 1f);
+            case FIRING -> spec.getPrimaryColor();
             case VULNERABLE -> new Color(0.68f, 0.58f, 0.30f, 1f);
         };
         sr.setColor(flash ? Color.WHITE : housingColor);
         sr.rect(dx + 4f, drawY + visibleH * 0.40f, Math.max(4f, width - 8f), visibleH * 0.52f);
 
-        // Gun barrels (larger heavy barrel for Artillery/Railgun, twin lighter barrels for spread/flak)
         float barrelLen = width * 0.42f;
         float barrelX = faceLeft ? dx - barrelLen + 6f : dx + width - 6f;
         sr.setColor(flash ? Color.WHITE : new Color(0.20f, 0.22f, 0.26f, 1f));
-        if (kind == TurretKind.RAILGUN || kind == TurretKind.ARTILLERY_MORTAR) {
+        if (attackPattern == AttackPattern.RAILGUN || attackPattern == AttackPattern.ARTILLERY_MORTAR) {
             sr.rect(barrelX, drawY + visibleH * 0.56f, barrelLen + 4f, Math.max(3f, visibleH * 0.24f));
         } else {
             sr.rect(barrelX, drawY + visibleH * 0.50f, barrelLen, 3f);
             sr.rect(barrelX, drawY + visibleH * 0.72f, barrelLen, 3f);
         }
 
-        // Core indicator
-        Color coreColor = switch (turretState) {
+        Color coreColor = switch (partState) {
             case INACTIVE -> Color.CYAN;
             case FIRING -> Color.RED;
             case VULNERABLE -> Color.GOLD;
@@ -388,7 +423,6 @@ public class BattleshipPart extends CombatTarget {
         sr.setColor(flash ? Color.WHITE : coreColor);
         sr.rect(dx + width * 0.5f - 3.5f, drawY + visibleH * 0.54f, 7f, Math.max(3f, visibleH * 0.22f));
 
-        // Hatch collar at base while rising
         if (riseProgress < 0.99f) {
             sr.setColor(new Color(0.20f, 0.22f, 0.28f, 1f));
             sr.rect(dx - 3f, y - 2f, width + 6f, 4f);
@@ -401,7 +435,7 @@ public class BattleshipPart extends CombatTarget {
         super.renderHpBar(sr);
     }
 
-    private void renderCommandBridge(ShapeRenderer sr, float dx, boolean flash, boolean shieldFlash) {
+    private void renderCore(ShapeRenderer sr, float dx, boolean flash, boolean shieldFlash) {
         if (invulnerable) {
             float pulse = 0.55f + 0.35f * (float) Math.sin(stateTime * 6f);
             sr.setColor(shieldFlash ? Color.WHITE : new Color(0.25f, 0.85f * pulse, 1f, 1f));
@@ -411,7 +445,7 @@ public class BattleshipPart extends CombatTarget {
         sr.setColor(flash ? Color.WHITE : new Color(0.26f, 0.29f, 0.36f, 1f));
         sr.rect(dx, y, width, height * 0.65f);
 
-        sr.setColor(flash ? Color.WHITE : new Color(0.36f, 0.40f, 0.48f, 1f));
+        sr.setColor(flash ? Color.WHITE : spec.getPrimaryColor());
         sr.rect(dx + 8f, y + height * 0.58f, width - 16f, height * 0.28f);
 
         sr.setColor(flash ? Color.WHITE : new Color(0.50f, 0.54f, 0.62f, 1f));
@@ -429,6 +463,8 @@ public class BattleshipPart extends CombatTarget {
     }
 
     public PartType getPartType() { return partType; }
-    public TurretKind getKind() { return kind; }
-    public TurretState getTurretState() { return turretState; }
+    public AttackPattern getAttackPattern() { return attackPattern; }
+    public PartState getPartState() { return partState; }
+    public BossPartSpec getSpec() { return spec; }
+    public EntitySprite getEntitySprite() { return entitySprite; }
 }

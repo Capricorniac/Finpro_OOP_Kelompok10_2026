@@ -2,20 +2,26 @@ package com.shatteringrealm.game;
 
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Screen;
 import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
+import com.shatteringrealm.game.patterns.state.GameState;
+import com.shatteringrealm.game.patterns.state.GameStateManager;
+import com.shatteringrealm.game.patterns.state.ScreenState;
 import com.shatteringrealm.game.ui.screens.LoadingScreen;
 
 public class ShatteringRealmGame extends Game {
 
     private AssetsManager assetsManager;
     private AudioManager audioManager;
+    private GameStateManager stateManager;
 
     @Override
     public void create() {
         assetsManager = new AssetsManager();
         audioManager = new AudioManager(assetsManager);
-        setScreen(new LoadingScreen(this));
+        stateManager = new GameStateManager();
+        setState(new ScreenState(new LoadingScreen(this)));
     }
 
     @Override
@@ -23,7 +29,38 @@ public class ShatteringRealmGame extends Game {
         if (audioManager != null) {
             audioManager.update(Gdx.graphics.getDeltaTime());
         }
-        super.render();
+        if (stateManager != null) {
+            stateManager.execute(Gdx.graphics.getDeltaTime());
+        }
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        if (stateManager != null) {
+            stateManager.resize(width, height);
+        }
+    }
+
+    @Override
+    public void setScreen(Screen screen) {
+        if (screen instanceof GameState gs) {
+            setState(gs);
+        } else if (screen != null) {
+            setState(new ScreenState(screen));
+        } else {
+            setState(null);
+        }
+    }
+
+    public void setState(GameState state) {
+        if (stateManager == null) {
+            stateManager = new GameStateManager();
+        }
+        stateManager.setState(state);
+    }
+
+    public GameStateManager getStateManager() {
+        return stateManager;
     }
 
     public AssetsManager getAssetsManager() {
@@ -36,8 +73,8 @@ public class ShatteringRealmGame extends Game {
 
     @Override
     public void dispose() {
-        if (getScreen() != null) {
-            getScreen().dispose();
+        if (stateManager != null) {
+            stateManager.dispose();
         }
         super.dispose();
         if (audioManager != null) {

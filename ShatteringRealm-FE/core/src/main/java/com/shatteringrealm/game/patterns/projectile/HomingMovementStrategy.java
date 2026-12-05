@@ -1,5 +1,6 @@
 package com.shatteringrealm.game.patterns.projectile;
 
+import com.shatteringrealm.game.entities.CombatTarget;
 import com.shatteringrealm.game.entities.GameObject;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 
@@ -64,6 +65,8 @@ public class HomingMovementStrategy implements ProjectileMovementStrategy {
         }
         if (candidates == null || candidates.isEmpty()) return null;
 
+        GameObject nearestVulnerable = null;
+        float minVulnDistSq = Float.MAX_VALUE;
         GameObject nearest = null;
         float minDistSq = Float.MAX_VALUE;
         for (GameObject candidate : candidates) {
@@ -71,12 +74,18 @@ public class HomingMovementStrategy implements ProjectileMovementStrategy {
             float dx = candidate.getCenterX() - projectile.getCenterX();
             float dy = candidate.getCenterY() - projectile.getCenterY();
             float distSq = dx * dx + dy * dy;
+            if (candidate instanceof CombatTarget ct && !ct.isInvulnerable()) {
+                if (distSq < minVulnDistSq) {
+                    minVulnDistSq = distSq;
+                    nearestVulnerable = candidate;
+                }
+            }
             if (distSq < minDistSq) {
                 minDistSq = distSq;
                 nearest = candidate;
             }
         }
-        return nearest;
+        return nearestVulnerable != null ? nearestVulnerable : nearest;
     }
 
     public void setTarget(GameObject target) { this.target = target; }

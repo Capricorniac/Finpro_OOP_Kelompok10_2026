@@ -1,18 +1,18 @@
 package com.shatteringrealm.game.entities.hazards;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.entities.EntitySprite;
 
-/**
- * Periodic telegraphed environmental hazard unique to the Land Battleship
- * (Exhaust Steam Vents in the Engine Hold, Laser Grids in the Hangar/Upper Decks).
- */
+// reusable periodic telegraphed environmental hazard
 public class TimedHazard {
 
     public enum HazardType {
-        STEAM_VENT,
-        LASER_GRID
+        JET_EMITTER,
+        BEAM_BARRIER
     }
 
     public enum State {
@@ -25,7 +25,9 @@ public class TimedHazard {
     private final float y;
     private final float width;
     private final float height;
+    private final TimedHazardSpec spec;
     private final HazardType type;
+    private final EntitySprite entitySprite;
     private final int damage;
 
     private final float idleDuration;
@@ -38,15 +40,31 @@ public class TimedHazard {
 
     public TimedHazard(float x, float y, float width, float height,
                        HazardType type, float phaseOffset) {
+        this(x, y, width, height, type, EntitySprite.none(), phaseOffset);
+    }
+
+    public TimedHazard(float x, float y, float width, float height,
+                       HazardType type, EntitySprite sprite, float phaseOffset) {
+        this(
+            (type == HazardType.BEAM_BARRIER ? TimedHazardSpec.beamBarrier(sprite) : TimedHazardSpec.jetEmitter(sprite))
+                .withSize(width, height),
+            x, y, phaseOffset
+        );
+    }
+
+    public TimedHazard(TimedHazardSpec spec, float x, float y, float phaseOffset) {
+        TimedHazardSpec s = (spec != null) ? spec : TimedHazardSpec.jetEmitter(EntitySprite.none());
+        this.spec = s;
         this.x = x;
         this.y = y;
-        this.width = width;
-        this.height = height;
-        this.type = type;
-        this.damage = (type == HazardType.STEAM_VENT) ? 18 : 22;
-        this.idleDuration = 2.2f;
-        this.telegraphDuration = 0.9f;
-        this.activeDuration = 1.1f;
+        this.width = s.getWidth();
+        this.height = s.getHeight();
+        this.type = s.getType();
+        this.entitySprite = s.getSprite();
+        this.damage = s.getDamage();
+        this.idleDuration = s.getIdleDuration();
+        this.telegraphDuration = s.getTelegraphDuration();
+        this.activeDuration = s.getActiveDuration();
 
         float cycle = idleDuration + telegraphDuration + activeDuration;
         float t = ((phaseOffset % cycle) + cycle) % cycle;
@@ -99,11 +117,39 @@ public class TimedHazard {
         return bounds;
     }
 
-    public void renderDebug(ShapeRenderer sr) {
-        if (sr == null) return;
+    public boolean hasSprite() {
+        return entitySprite != null && entitySprite.hasSprite();
+    }
 
-        if (type == HazardType.STEAM_VENT) {
-            // Base vent grate
+    public EntitySprite getEntitySprite() {
+        return entitySprite;
+    }
+
+    public TimedHazardSpec getSpec() {
+        return spec;
+    }
+
+    public void renderSprite(SpriteBatch batch) {
+        if (batch == null) return;
+        TextureRegion region = entitySprite.resolve();
+        if (region == null) return;
+
+        if (state == State.IDLE) {
+            batch.setColor(0.55f, 0.55f, 0.55f, 0.65f);
+        } else if (state == State.TELEGRAPH) {
+            batch.setColor(spec.getAccentColor());
+        } else {
+            batch.setColor(Color.WHITE);
+        }
+        batch.draw(region, x, y, width, height);
+        batch.setColor(Color.WHITE);
+    }
+
+    public void renderDebug(ShapeRenderer sr) {
+        if (sr == null || hasSprite()) return;
+
+        if (type == HazardType.JET_EMITTER) {
+            // base emitter grate
             sr.setColor(0.28f, 0.30f, 0.36f, 1f);
             sr.rect(x, y, width, 6f);
             sr.setColor(0.16f, 0.18f, 0.22f, 1f);
@@ -121,7 +167,7 @@ public class TimedHazard {
                 sr.rect(x + 4f - wobble * 0.3f, y + 6f, Math.max(2f, width - 8f), height - 10f);
             }
         } else {
-            // Laser emitter caps at top and bottom (or left/right)
+            // barrier emitter caps
             sr.setColor(0.32f, 0.26f, 0.34f, 1f);
             if (height >= width) {
                 sr.rect(x - 2f, y, width + 4f, 5f);

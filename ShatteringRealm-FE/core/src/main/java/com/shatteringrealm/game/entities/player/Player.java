@@ -48,13 +48,14 @@ public class Player {
     // roll
     private static final float ROLL_SPEED    = 200f;
     private static final float ROLL_DURATION = 0.35f;
-    private static final float ROLL_COOLDOWN = 2.5f;
+    private static final float ROLL_COOLDOWN = 2.0f;
 
     // survivability & hurtbox
     private int maxHp = DEFAULT_MAX_HP;
     private int hp = DEFAULT_MAX_HP;
     private float postHitIFrameTimer = 0f;
-    private boolean dashGrantsIFrames = false;
+    private float dashIFrameTimer = 0f;
+    private boolean dashGrantsIFrames = true;
     private final Rectangle hurtboxRect = new Rectangle();
     private final Rectangle boundsRect = new Rectangle();
 
@@ -88,6 +89,7 @@ public class Player {
 
     // weapon (null until chosen)
     private Weapon weapon = null;
+    private java.util.List<? extends com.shatteringrealm.game.entities.GameObject> combatTargets = null;
 
     // movement lock
     private float movementLockTimer;
@@ -161,6 +163,19 @@ public class Player {
         }
     }
 
+    public void setAttackHeld(boolean held, ProjectileManager projectileManager) {
+        if (weapon != null) {
+            weapon.setAttackHeld(held, this, projectileManager);
+        }
+    }
+
+    public void setCombatTargets(java.util.List<? extends com.shatteringrealm.game.entities.GameObject> targets) {
+        this.combatTargets = targets;
+        if (weapon != null) {
+            weapon.setHomingTargets(targets);
+        }
+    }
+
     public void updateWeaponCombat(ProjectileManager projectileManager) {
         if (weapon != null) {
             weapon.onUpdateCombat(this, projectileManager);
@@ -175,6 +190,9 @@ public class Player {
 
     public void equipWeapon(Weapon weapon) {
         this.weapon = weapon;
+        if (this.weapon != null && combatTargets != null) {
+            this.weapon.setHomingTargets(combatTargets);
+        }
     }
 
     public void unequipWeapon() {
@@ -200,6 +218,7 @@ public class Player {
         if (wallJumpLockTimer > 0) wallJumpLockTimer -= dt;
         if (movementLockTimer > 0) movementLockTimer = Math.max(0f, movementLockTimer - dt);
         if (postHitIFrameTimer > 0) postHitIFrameTimer = Math.max(0f, postHitIFrameTimer - dt);
+        if (dashIFrameTimer > 0) dashIFrameTimer = Math.max(0f, dashIFrameTimer - dt);
         if (launchProtectTimer > 0) launchProtectTimer = Math.max(0f, launchProtectTimer - dt);
         if (dropThroughTimer > 0) {
             dropThroughTimer = Math.max(0f, dropThroughTimer - dt);
@@ -236,6 +255,10 @@ public class Player {
             dashCooldownTimer = DASH_COOLDOWN;
             dashDir = facingRight ? 1 : -1;
             vy = 0; // freeze vertical
+            if (dashGrantsIFrames) {
+                float extra = (weapon != null) ? weapon.getExtraDashIFrames() : 0f;
+                dashIFrameTimer = DASH_DURATION + Math.max(0f, extra);
+            }
             dashRequested = false;
         }
 
@@ -493,7 +516,7 @@ public class Player {
     }
 
     public boolean isInvulnerable() {
-        return postHitIFrameTimer > 0f || rolling || (dashGrantsIFrames && dashing);
+        return postHitIFrameTimer > 0f || rolling || (dashGrantsIFrames && (dashing || dashIFrameTimer > 0f));
     }
 
     public int takeDamage(int amount) {
@@ -523,16 +546,28 @@ public class Player {
     public float getVy() { return vy; }
     public int getHp() { return hp; }
     public int getMaxHp() { return maxHp; }
+    public void setMaxHp(int newMaxHp, boolean healDelta) {
+        int clamped = Math.max(1, newMaxHp);
+        int delta = clamped - maxHp;
+        maxHp = clamped;
+        if (healDelta && delta > 0) {
+            hp = Math.min(maxHp, hp + delta);
+        } else {
+            hp = Math.min(hp, maxHp);
+        }
+    }
     public float getHpPercent() { return maxHp > 0 ? (float) hp / maxHp : 0f; }
     public float getRollCooldownRatio() {
         return Math.max(0f, Math.min(1f, 1f - (rollCooldownTimer / ROLL_COOLDOWN)));
     }
+    public float getDashIFrameTimer() { return dashIFrameTimer; }
     public boolean isDashGrantsIFrames() { return dashGrantsIFrames; }
     public void setDashGrantsIFrames(boolean dashGrantsIFrames) { this.dashGrantsIFrames = dashGrantsIFrames; }
     public boolean isFacingRight() { return facingRight; }
     public boolean isGrounded() { return grounded; }
     public boolean isDashing() { return dashing; }
     public boolean isRolling() { return rolling; }
+    public boolean isWallSliding() { return wallSliding; }
     public boolean isMovementLocked() { return movementLockTimer > 0f; }
     public boolean hasWeapon() { return weapon != null; }
     public Weapon getWeapon() { return weapon; }

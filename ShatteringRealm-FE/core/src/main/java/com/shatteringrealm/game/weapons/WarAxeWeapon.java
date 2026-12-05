@@ -39,6 +39,7 @@ public class WarAxeWeapon implements Weapon {
 
     private int bonusDamage = 0;
     private ProjectileEffect effect = ProjectileEffect.KNOCKBACK;
+    private boolean dashUpgradeUnlocked = false;
     private final Rectangle hitboxRect = new Rectangle();
     private final Rectangle perfectParryRect = new Rectangle();
     private final List<ParryEvent> pendingParryEvents = new ArrayList<>();
@@ -87,6 +88,25 @@ public class WarAxeWeapon implements Weapon {
     public void onUpdateCombat(Player player, ProjectileManager projectileManager) {
         if (isAttacking()) {
             parryOverlappingProjectiles(player, projectileManager);
+        }
+        if (dashUpgradeUnlocked && player != null && player.isDashing()) {
+            deflectOverlappingProjectilesOnDash(player, projectileManager);
+        }
+    }
+
+    // deflect any enemy projectile while dashing (even unparryable)
+    private void deflectOverlappingProjectilesOnDash(Player player, ProjectileManager projectileManager) {
+        if (projectileManager == null) return;
+        Rectangle bounds = player.getBounds();
+        float pad = 4f;
+        hitboxRect.set(bounds.x - pad, bounds.y - pad, bounds.width + pad * 2f, bounds.height + pad * 2f);
+
+        for (Projectile p : projectileManager.getActiveProjectiles()) {
+            if (!p.isFromPlayer() && hitboxRect.overlaps(p.getHitbox())) {
+                if (p.forceDeflect(null, PARRY_SPEED_MULT)) {
+                    pendingParryEvents.add(new ParryEvent(p.getCenterX(), p.getCenterY(), false));
+                }
+            }
         }
     }
 
@@ -145,6 +165,15 @@ public class WarAxeWeapon implements Weapon {
     public void renderDebug(ShapeRenderer sr, Player player) {
         if (sr == null || player == null) return;
 
+        // dash deflection barrier outline when dash upgrade is unlocked
+        if (dashUpgradeUnlocked && player.isDashing()) {
+            Rectangle b = player.getBounds();
+            sr.begin(ShapeRenderer.ShapeType.Line);
+            sr.setColor(Color.ORANGE);
+            sr.rect(b.x - 4f, b.y - 4f, b.width + 8f, b.height + 8f);
+            sr.end();
+        }
+
         Rectangle cleave = getMeleeHitbox(player);
         if (cleave != null) {
             Rectangle perfectBox = getPerfectParryHitbox(player);
@@ -161,7 +190,14 @@ public class WarAxeWeapon implements Weapon {
 
     // buff modifiers
 
+    @Override
     public void addBonusDamage(int amount) { this.bonusDamage += amount; }
+    @Override
+    public void setBonusDamage(int amount) { this.bonusDamage = Math.max(0, amount); }
+    @Override
+    public void setDashUpgradeUnlocked(boolean unlocked) { this.dashUpgradeUnlocked = unlocked; }
+    @Override
+    public boolean isDashUpgradeUnlocked() { return dashUpgradeUnlocked; }
     public void setEffect(ProjectileEffect effect) {
         this.effect = (effect != null) ? effect : ProjectileEffect.KNOCKBACK;
     }

@@ -21,6 +21,7 @@ public class DualBladesWeapon implements Weapon {
 
     private int bonusDamage = 0;
     private ProjectileEffect effect = ProjectileEffect.NONE;
+    private boolean dashUpgradeUnlocked = false;
     private final Rectangle hitboxRect = new Rectangle();
 
     @Override
@@ -86,8 +87,22 @@ public class DualBladesWeapon implements Weapon {
     }
 
     @Override
+    public float getExtraDashIFrames() {
+        return dashUpgradeUnlocked ? 0.25f : 0f;
+    }
+
+    @Override
     public void renderDebug(ShapeRenderer sr, Player player) {
         if (sr == null || player == null) return;
+
+        // extended dash phase aura while upgraded dash i-frames are active
+        if (dashUpgradeUnlocked && player.isDashGrantsIFrames() && player.getDashIFrameTimer() > 0f) {
+            Rectangle b = player.getBounds();
+            sr.begin(ShapeRenderer.ShapeType.Line);
+            sr.setColor(Color.CYAN);
+            sr.rect(b.x - 2f, b.y - 2f, b.width + 4f, b.height + 4f);
+            sr.end();
+        }
 
         Rectangle slash = getMeleeHitbox(player);
         if (slash != null) {
@@ -100,7 +115,14 @@ public class DualBladesWeapon implements Weapon {
 
     // buff & combo getters
 
+    @Override
     public void addBonusDamage(int amount) { this.bonusDamage += amount; }
+    @Override
+    public void setBonusDamage(int amount) { this.bonusDamage = Math.max(0, amount); }
+    @Override
+    public void setDashUpgradeUnlocked(boolean unlocked) { this.dashUpgradeUnlocked = unlocked; }
+    @Override
+    public boolean isDashUpgradeUnlocked() { return dashUpgradeUnlocked; }
     public void setEffect(ProjectileEffect effect) {
         this.effect = (effect != null) ? effect : ProjectileEffect.NONE;
     }

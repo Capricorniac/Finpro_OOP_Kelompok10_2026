@@ -1,6 +1,7 @@
 package com.shatteringrealm.game.entities;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
 /**
@@ -97,6 +98,9 @@ public abstract class CombatTarget extends GameObject {
         sr.setColor(invulnerable ? Color.CYAN : new Color(0.92f, 0.24f, 0.24f, 1f));
         sr.rect(barX, barY, barW * getHpPercent(), barH);
     }
+
+    public boolean hasSprite() { return false; }
+    public void renderSprite(SpriteBatch batch) {}
 
     public String getDisplayName() { return displayName; }
     public boolean isInfiniteHp() { return infiniteHp; }

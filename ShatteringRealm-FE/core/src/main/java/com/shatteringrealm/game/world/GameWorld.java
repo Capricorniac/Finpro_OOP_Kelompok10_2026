@@ -1,6 +1,7 @@
 package com.shatteringrealm.game.world;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.CombatTarget;
 import com.shatteringrealm.game.entities.HealthOrb;
@@ -116,6 +117,26 @@ public class GameWorld {
         sr.end();
 
         renderWorldDetails(sr);
+    }
+
+    // sprite render pass for entities that have loaded sprites
+    public void renderSprites(SpriteBatch batch) {
+        if (batch == null) return;
+        for (TimedHazard hazard : hazards) {
+            if (hazard.hasSprite()) {
+                hazard.renderSprite(batch);
+            }
+        }
+        for (JumpPad pad : jumpPads) {
+            if (pad.hasSprite()) {
+                pad.renderSprite(batch);
+            }
+        }
+        for (CombatTarget target : combatTargets) {
+            if (target.isActive() && target.hasSprite()) {
+                target.renderSprite(batch);
+            }
+        }
     }
 
     protected void renderWorldDetails(ShapeRenderer sr) {

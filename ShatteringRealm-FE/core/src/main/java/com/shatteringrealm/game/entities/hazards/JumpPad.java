@@ -1,14 +1,14 @@
 package com.shatteringrealm.game.entities.hazards;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.entities.EntitySprite;
 import com.shatteringrealm.game.entities.player.Player;
 
-/**
- * Hydraulic Jump Pad / Steam Launcher that rockets the player vertically
- * to high ship tiers and upper Boss Arena turret catwalks.
- */
+// reusable jump pad supporting custom sprite and launch velocity
 public class JumpPad {
 
     private static final float COOLDOWN = 0.25f;
@@ -18,25 +18,31 @@ public class JumpPad {
     private final float width;
     private final float height;
     private final float launchVelocity;
+    private final EntitySprite entitySprite;
 
     private float cooldownTimer = 0f;
     private float animTimer = 0f;
     private final Rectangle bounds = new Rectangle();
 
     public JumpPad(float x, float y) {
-        this(x, y, 26f, 8f, 580f);
+        this(x, y, 26f, 8f, 580f, EntitySprite.none());
     }
 
     public JumpPad(float x, float y, float launchVelocity) {
-        this(x, y, 26f, 8f, launchVelocity);
+        this(x, y, 26f, 8f, launchVelocity, EntitySprite.none());
     }
 
     public JumpPad(float x, float y, float width, float height, float launchVelocity) {
+        this(x, y, width, height, launchVelocity, EntitySprite.none());
+    }
+
+    public JumpPad(float x, float y, float width, float height, float launchVelocity, EntitySprite sprite) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
         this.launchVelocity = launchVelocity;
+        this.entitySprite = (sprite != null) ? sprite : EntitySprite.none();
     }
 
     public void update(float dt) {
@@ -58,20 +64,34 @@ public class JumpPad {
         return false;
     }
 
+    public boolean hasSprite() {
+        return entitySprite != null && entitySprite.hasSprite();
+    }
+
+    public EntitySprite getEntitySprite() {
+        return entitySprite;
+    }
+
+    public void renderSprite(SpriteBatch batch) {
+        if (batch == null) return;
+        TextureRegion region = entitySprite.resolve();
+        if (region == null) return;
+
+        float lift = (animTimer > 0f) ? 4f * (animTimer / COOLDOWN) : 0f;
+        batch.draw(region, x, y, width, height + lift);
+    }
+
     public void renderDebug(ShapeRenderer sr) {
-        if (sr == null) return;
+        if (sr == null || hasSprite()) return;
 
         float pistonLift = (animTimer > 0f) ? 6f * (animTimer / COOLDOWN) : 0f;
 
-        // Heavy steel base plate
         sr.setColor(0.24f, 0.27f, 0.34f, 1f);
         sr.rect(x, y, width, height * 0.55f);
 
-        // Hydraulic strut
         sr.setColor(0.55f, 0.60f, 0.68f, 1f);
         sr.rect(x + width * 0.3f, y + height * 0.5f, width * 0.4f, pistonLift + 3f);
 
-        // Glowing launch plate
         sr.setColor(animTimer > 0f ? Color.GOLD : Color.CYAN);
         sr.rect(x + 2f, y + height * 0.55f + pistonLift, width - 4f, height * 0.45f);
     }

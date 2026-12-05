@@ -3,6 +3,7 @@ package com.shatteringrealm.game.commands;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.shatteringrealm.game.commands.attackCommand.AttackCommand;
+import com.shatteringrealm.game.commands.attackCommand.AttackHoldCommand;
 import com.shatteringrealm.game.commands.attackCommand.EquipWeaponCommand;
 import com.shatteringrealm.game.commands.attackCommand.FireProjectileCommand;
 import com.shatteringrealm.game.commands.movementCommand.*;
@@ -27,6 +28,8 @@ public class InputHandler {
     private final RollCommand rollCommand = new RollCommand();
     private final DropThroughCommand dropThroughCommand = new DropThroughCommand();
     private final AttackCommand attackCommand = new AttackCommand();
+    private final AttackHoldCommand attackHoldOn  = new AttackHoldCommand(true);
+    private final AttackHoldCommand attackHoldOff = new AttackHoldCommand(false);
 
     private final EquipWeaponCommand equipBowCommand        = new EquipWeaponCommand(WeaponType.BOW);
     private final EquipWeaponCommand equipDualBladesCommand = new EquipWeaponCommand(WeaponType.DUAL_BLADES);
@@ -99,6 +102,7 @@ public class InputHandler {
         if (Gdx.input.isKeyJustPressed(keyAttack)) {
             activeCommands.add(attackCommand);
         }
+        activeCommands.add(Gdx.input.isKeyPressed(keyAttack) ? attackHoldOn : attackHoldOff);
 
         // debug hotkeys
         if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) {
