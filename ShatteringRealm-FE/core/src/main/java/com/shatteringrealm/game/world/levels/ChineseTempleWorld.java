@@ -2,6 +2,7 @@ package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.EntitySprite;
@@ -19,6 +20,8 @@ import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.hazards.TimedHazardSpec;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AnimatedGif;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.EnemyFactory;
 import com.shatteringrealm.game.systems.ProjectileManager;
@@ -256,10 +259,20 @@ public class ChineseTempleWorld extends GameWorld {
     }
 
     @Override
-    protected void renderWorldDetails(ShapeRenderer sr) {
+    protected boolean useStoneTilePlatforms() {
+        return true;
+    }
+
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         super.renderWorldDetails(sr);
 
-        // render temple banner signposts & Level 2 exit portal
+        AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
+        TextureRegion portalFrame = (exitPortalActive && portalAnim != null)
+            ? portalAnim.getOpeningAndLoopFrame(bgTime, 9)
+            : null;
+
+        // render temple banner signposts & fallback Level 2 exit portal
         sr.begin(ShapeRenderer.ShapeType.Filled);
 
         // decorative wooden tutorial signposts
@@ -271,7 +284,7 @@ public class ChineseTempleWorld extends GameWorld {
             sr.rect(sx - 12f, FLOOR_Y + 20f, 24f, 12f);
         }
 
-        if (exitPortalActive) {
+        if (exitPortalActive && portalFrame == null) {
             float pulse = 0.78f + 0.22f * (float) Math.sin(bgTime * 5f);
             sr.setColor(0.45f * pulse, 0.15f, 0.85f * pulse, 1f);
             sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
@@ -281,6 +294,21 @@ public class ChineseTempleWorld extends GameWorld {
         }
 
         sr.end();
+
+        if (portalFrame != null) {
+            float drawW = 64f;
+            float drawH = 64f;
+            float drawX = exitPortalBounds.x + (exitPortalBounds.width - drawW) * 0.5f;
+            float drawY = exitPortalBounds.y - 1f;
+            batch.begin();
+            batch.draw(portalFrame, drawX, drawY, drawW, drawH);
+            batch.end();
+        }
+    }
+
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr) {
+        renderWorldDetails(sr, null);
     }
 
     @Override

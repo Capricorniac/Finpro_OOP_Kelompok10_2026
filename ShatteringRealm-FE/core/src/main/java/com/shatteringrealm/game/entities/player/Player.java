@@ -1,8 +1,11 @@
 package com.shatteringrealm.game.entities.player;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.weapons.Weapon;
@@ -104,6 +107,10 @@ public class Player {
     private float dropThroughTimer;
     private boolean dropThroughRequested;
     private float launchProtectTimer = 0f;
+
+    // footstep SFX cadence
+    private static final float WALK_SFX_INTERVAL = 0.28f;
+    private float walkSfxTimer = 0f;
 
     public Player(float startX, float startY) {
         this.x = startX;
@@ -386,7 +393,7 @@ public class Player {
                 jumpBufferTimer = 0;
 
                 // Play wall jump SFX only on wall jump
-                AudioManager.getInstance().playSound("audio/sfx/wall_jump.mp3");
+                AudioManager.getInstance().playSound(AssetsManager.SFX_WALL_JUMP);
             }
         }
 
@@ -463,6 +470,22 @@ public class Player {
             }
         }
 
+        // footstep SFX while running on ground
+        if (grounded && !dashing && !rolling && Math.abs(vx) > 25f) {
+            walkSfxTimer -= dt;
+            if (walkSfxTimer <= 0f) {
+                AudioManager.getInstance().playSound(
+                    AssetsManager.SFX_PLAYER_WALK,
+                    0.52f,
+                    MathUtils.random(0.92f, 1.08f),
+                    0f
+                );
+                walkSfxTimer = WALK_SFX_INTERVAL;
+            }
+        } else {
+            walkSfxTimer = Math.min(walkSfxTimer, 0.06f);
+        }
+
         // fall reset
         if (y < -90) {
             x = world.getSpawnX();
@@ -475,6 +498,10 @@ public class Player {
     // render
 
     public void render(ShapeRenderer sr) {
+        render(sr, null);
+    }
+
+    public void render(ShapeRenderer sr, SpriteBatch batch) {
         boolean blinkOff = postHitIFrameTimer > 0f && ((int) (postHitIFrameTimer * 18f) % 2 == 0);
 
         sr.begin(ShapeRenderer.ShapeType.Filled);
@@ -511,9 +538,9 @@ public class Player {
 
         sr.end();
 
-        // weapon debug visual
+        // weapon visual (textured sprite when available, debug fallback otherwise)
         if (weapon != null) {
-            weapon.renderDebug(sr, this);
+            weapon.render(sr, batch, this);
         }
     }
 

@@ -66,13 +66,17 @@ public class FloatingDamageText {
     }
 
     public void render(SpriteBatch batch, BitmapFont font, Viewport worldViewport, Viewport uiViewport) {
+        render(batch, font, worldViewport, uiViewport, 1.0f);
+    }
+
+    public void render(SpriteBatch batch, BitmapFont font, Viewport worldViewport, Viewport uiViewport, float scale) {
         if (batch == null || font == null || entries.isEmpty()) return;
 
         float prevScaleX = font.getData().scaleX;
         float prevScaleY = font.getData().scaleY;
         Color prevColor = new Color(font.getColor());
 
-        font.getData().setScale(1.35f);
+        font.getData().setScale(scale);
 
         for (Entry e : entries) {
             tmp.set(e.x, e.y, 0f);

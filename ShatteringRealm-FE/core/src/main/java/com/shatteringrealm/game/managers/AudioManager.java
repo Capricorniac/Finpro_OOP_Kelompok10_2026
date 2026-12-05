@@ -6,6 +6,9 @@ import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.TimeUtils;
+import java.util.HashMap;
+import java.util.Map;
 
 
 public class AudioManager implements Disposable {
@@ -40,6 +43,7 @@ public class AudioManager implements Disposable {
     private float fadeDuration = 0f;
     private String pendingMusicPath = null;
     private boolean pendingMusicLoop = true;
+    private final Map<String, Long> lastThrottledPlayMs = new HashMap<>();
 
     /**
      * Constructs a new AudioManager with an associated AssetsManager.
@@ -73,7 +77,7 @@ public class AudioManager implements Disposable {
 
 
     public void playMusic(String filePath, boolean loop) {
-        if (filePath == null) return;
+        if (filePath == null || Gdx.audio == null) return;
 
         // If the same music is already playing, just verify volume & playback
         if (filePath.equals(currentMusicPath) && currentMusic != null) {
@@ -107,6 +111,11 @@ public class AudioManager implements Disposable {
     }
 
     public void fadeMusicTo(String newMusicPath, float duration, boolean loop) {
+        if (newMusicPath == null) return;
+        if (newMusicPath.equals(currentMusicPath) && currentMusic != null && currentMusic.isPlaying()
+            && fadeState != FadeState.FADING_OUT) {
+            return;
+        }
         if (currentMusic == null || !currentMusic.isPlaying()) {
             playMusic(newMusicPath, loop);
             return;
@@ -197,7 +206,7 @@ public class AudioManager implements Disposable {
     }
 
     public long playSound(String filePath, float volumeMultiplier, float pitch, float pan) {
-        if (filePath == null) return -1;
+        if (filePath == null || Gdx.audio == null) return -1;
         float finalVolume = getEffectiveSfxVolume(volumeMultiplier);
         if (finalVolume <= 0f) return -1;
 
@@ -206,6 +215,24 @@ public class AudioManager implements Disposable {
             return sound.play(finalVolume, pitch, pan);
         }
         return -1;
+    }
+
+    /**
+     * Plays a sound effect only if {@code minIntervalSec} has elapsed since the previous
+     * throttled playback of {@code filePath}, preventing overlapping bullet-hell audio clipping.
+     */
+    public long playSoundThrottled(String filePath, float volumeMultiplier, float minIntervalSec,
+                                   float pitchMin, float pitchMax) {
+        if (filePath == null || Gdx.audio == null) return -1;
+        long now = TimeUtils.millis();
+        Long prev = lastThrottledPlayMs.get(filePath);
+        long minMs = (long) (Math.max(0f, minIntervalSec) * 1000f);
+        if (prev != null && (now - prev) < minMs) {
+            return -1;
+        }
+        lastThrottledPlayMs.put(filePath, now);
+        float pitch = (pitchMax > pitchMin) ? MathUtils.random(pitchMin, pitchMax) : pitchMin;
+        return playSound(filePath, volumeMultiplier, pitch, 0f);
     }
 
 
@@ -218,7 +245,7 @@ public class AudioManager implements Disposable {
 
 
     public long loopSound(String filePath, float volumeMultiplier) {
-        if (filePath == null) return -1;
+        if (filePath == null || Gdx.audio == null) return -1;
         float finalVolume = getEffectiveSfxVolume(volumeMultiplier);
         if (finalVolume <= 0f) return -1;
 
@@ -317,6 +344,9 @@ public class AudioManager implements Disposable {
         if (assetsManager != null && assetsManager.isLoaded(filePath, Music.class)) {
             return assetsManager.getMusic(filePath);
         }
+        if (Gdx.audio == null) {
+            return null;
+        }
         // Fallback: direct Gdx.audio load if not queued in AssetsManager
         try {
             return Gdx.audio.newMusic(Gdx.files.internal(filePath));
@@ -330,6 +360,9 @@ public class AudioManager implements Disposable {
         if (assetsManager != null && assetsManager.isLoaded(filePath, Sound.class)) {
             return assetsManager.getSound(filePath);
         }
+        if (Gdx.audio == null) {
+            return null;
+        }
         // Fallback: direct Gdx.audio load if not queued in AssetsManager
         try {
             return Gdx.audio.newSound(Gdx.files.internal(filePath));
@@ -342,6 +375,7 @@ public class AudioManager implements Disposable {
     // ── Preferences Persistence ────────────────────────────────────────────────
 
     public void savePreferences() {
+        if (Gdx.app == null) return;
         try {
             Preferences prefs = Gdx.app.getPreferences(PREF_NAME);
             prefs.putFloat(KEY_MASTER_VOL, masterVolume);
@@ -356,6 +390,7 @@ public class AudioManager implements Disposable {
     }
 
     public void loadPreferences() {
+        if (Gdx.app == null) return;
         try {
             Preferences prefs = Gdx.app.getPreferences(PREF_NAME);
             this.masterVolume = prefs.getFloat(KEY_MASTER_VOL, 1.0f);

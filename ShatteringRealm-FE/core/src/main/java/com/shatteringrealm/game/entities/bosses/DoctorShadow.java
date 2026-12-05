@@ -14,6 +14,8 @@ import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.projectile.HomingMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.ProjectileMovementStrategy;
 import com.shatteringrealm.game.systems.ProjectileManager;
@@ -87,6 +89,7 @@ public class DoctorShadow extends CombatTarget {
                     p.setColor(new Color(0.65f, 0.45f, 0.90f, 0.78f));
                 }
             }
+            AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_SHOOT, 0.36f, 0.12f, 1.12f, 1.26f);
         } else if (attackKind == 1) {
             if (outMinions == null) return;
             boolean spawnDragon = phase2 || rng.nextBoolean();

@@ -11,6 +11,8 @@ import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 
 // reusable enemy driven by EnemySpec (sprite + custom stats + behavior archetype)
@@ -114,6 +116,9 @@ public class Enemy extends CombatTarget {
                         false, this, null
                     );
                 }
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.50f, 0.09f, 0.95f, 1.10f
+                );
             }
         }
     }
@@ -138,6 +143,9 @@ public class Enemy extends CombatTarget {
                 );
             }
             ringRotationOffset = (ringRotationOffset + 22.5f) % 360f;
+            AudioManager.getInstance().playSoundThrottled(
+                AssetsManager.SFX_ENEMY_SHOOT, 0.45f, 0.09f, 1.05f, 1.20f
+            );
         }
     }
 
@@ -173,6 +181,9 @@ public class Enemy extends CombatTarget {
                         false, this, null
                     );
                 }
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.60f, 0.09f, 0.78f, 0.90f
+                );
             }
         }
     }
@@ -191,6 +202,9 @@ public class Enemy extends CombatTarget {
                     spec.getAttackDamage(), 0, true, 1, 2.6f,
                     WallBehavior.DESTROY_ON_WALL, ProjectileEffect.NONE, ProjectileType.BULLET,
                     false, this, null
+                );
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.72f, 0.08f, 1.15f, 1.30f
                 );
                 attackTimer = spec.getAttackCooldown();
             }
@@ -282,6 +296,9 @@ public class Enemy extends CombatTarget {
                 false, this, null
             );
         }
+        AudioManager.getInstance().playSoundThrottled(
+            AssetsManager.SFX_ENEMY_SHOOT, 0.65f, 0.08f, 0.72f, 0.86f
+        );
     }
 
     @Override

@@ -13,6 +13,8 @@ import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.ProjectileManager;
 
@@ -270,6 +272,7 @@ public class ErlangShenBoss extends CombatTarget {
             WallBehavior.DESTROY_ON_WALL, ProjectileEffect.KNOCKBACK, ProjectileType.SHOCKWAVE,
             false, this, null
         );
+        AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_SHOOT, 0.68f, 0.10f, 0.78f, 0.90f);
     }
 
     private void spawnPhase1Shadows() {
@@ -371,6 +374,7 @@ public class ErlangShenBoss extends CombatTarget {
                     WallBehavior.PASS_THROUGH, ProjectileEffect.NONE, ProjectileType.BULLET,
                     false, this, null
                 );
+                AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_SHOOT, 0.65f, 0.10f, 0.92f, 1.06f);
             }
         } else if (kind == 1) {
             int dmg = spec.getSummonDamage();

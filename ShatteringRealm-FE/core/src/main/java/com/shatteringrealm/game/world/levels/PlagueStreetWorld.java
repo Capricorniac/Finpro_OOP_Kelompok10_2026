@@ -1,6 +1,8 @@
 package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.EntitySprite;
@@ -18,6 +20,8 @@ import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.hazards.TimedHazardSpec;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AnimatedGif;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.EnemyFactory;
 import com.shatteringrealm.game.systems.ProjectileManager;
@@ -226,18 +230,44 @@ public class PlagueStreetWorld extends GameWorld {
     }
 
     @Override
-    protected void renderWorldDetails(ShapeRenderer sr) {
-        super.renderWorldDetails(sr);
-        if (!exitPortalActive || sr == null) return;
+    protected boolean useStoneTilePlatforms() {
+        return true;
+    }
 
-        sr.begin(ShapeRenderer.ShapeType.Filled);
-        float pulse = 0.78f + 0.22f * (float) Math.sin(bgTime * 5f);
-        sr.setColor(0.65f * pulse, 0.12f, 0.22f * pulse, 1f);
-        sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
-        sr.setColor(1f, 0.45f, 0.55f, 1f);
-        sr.rect(exitPortalBounds.x + 8f, exitPortalBounds.y + 8f,
-            exitPortalBounds.width - 16f, exitPortalBounds.height - 16f);
-        sr.end();
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
+        super.renderWorldDetails(sr);
+        if (!exitPortalActive) return;
+
+        AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
+        TextureRegion frame = (portalAnim != null)
+            ? portalAnim.getOpeningAndLoopFrame(bgTime, 9)
+            : null;
+        if (frame != null) {
+            float drawW = 64f;
+            float drawH = 64f;
+            float drawX = exitPortalBounds.x + (exitPortalBounds.width - drawW) * 0.5f;
+            float drawY = exitPortalBounds.y - 1f;
+            batch.begin();
+            batch.setColor(1f, 0.52f, 0.62f, 1f);
+            batch.draw(frame, drawX, drawY, drawW, drawH);
+            batch.setColor(Color.WHITE);
+            batch.end();
+        } else if (sr != null) {
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+            float pulse = 0.78f + 0.22f * (float) Math.sin(bgTime * 5f);
+            sr.setColor(0.65f * pulse, 0.12f, 0.22f * pulse, 1f);
+            sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
+            sr.setColor(1f, 0.45f, 0.55f, 1f);
+            sr.rect(exitPortalBounds.x + 8f, exitPortalBounds.y + 8f,
+                exitPortalBounds.width - 16f, exitPortalBounds.height - 16f);
+            sr.end();
+        }
+    }
+
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr) {
+        renderWorldDetails(sr, null);
     }
 
     @Override

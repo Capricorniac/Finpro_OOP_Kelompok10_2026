@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
@@ -28,6 +29,7 @@ import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.patterns.state.BattleshipBossState;
 import com.shatteringrealm.game.patterns.state.ChineseTempleState;
 import com.shatteringrealm.game.patterns.state.GameState;
@@ -128,7 +130,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
     private ShapeRenderer shapeRenderer;
     private SpriteBatch batch;
-    private BitmapFont font;
+    private BitmapFont headerFont;
+    private BitmapFont menuFont;
+    private BitmapFont bodyFont;
+    private BitmapFont fallbackFont;
+    private boolean ownsFallbackFont = false;
     private final GlyphLayout layout = new GlyphLayout();
     private final Vector3 tmpProj = new Vector3();
 
@@ -217,7 +223,22 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         shapeRenderer = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+
+        AssetsManager assets = game.getAssetsManager();
+        if (assets != null) {
+            assets.initializeCustomAssets();
+            headerFont = assets.getHeaderFont();
+            menuFont = assets.getMenuFont();
+            bodyFont = assets.getBodyFont();
+        }
+        if (headerFont == null || menuFont == null || bodyFont == null) {
+            fallbackFont = new BitmapFont();
+            ownsFallbackFont = true;
+            if (headerFont == null) headerFont = fallbackFont;
+            if (menuFont == null) menuFont = fallbackFont;
+            if (bodyFont == null) bodyFont = fallbackFont;
+        }
+
         floatingText = new FloatingDamageText();
 
         world = levelState.createWorld();
@@ -248,7 +269,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         updateCamera(0f, 1f);
 
         if (game.getAudioManager() != null) {
-            game.getAudioManager().playMusic("audio/music/phase1.mp3", true);
+            game.getAudioManager().fadeMusicTo(AssetsManager.MUSIC_PHASE1, 0.7f, true);
         }
     }
 
@@ -282,15 +303,15 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         // --- WORLD RENDER PASS ---
         worldViewport.apply();
         shapeRenderer.setProjectionMatrix(worldCamera.combined);
-        world.renderBackground(shapeRenderer, worldCamera.position.x, worldCamera.position.y, WORLD_WIDTH, WORLD_HEIGHT);
-        world.render(shapeRenderer);
         batch.setProjectionMatrix(worldCamera.combined);
+        world.renderBackground(shapeRenderer, batch, worldCamera.position.x, worldCamera.position.y, WORLD_WIDTH, WORLD_HEIGHT);
+        world.render(shapeRenderer, batch);
         batch.begin();
         world.renderSprites(batch);
         batch.end();
         world.renderTelegraphs(shapeRenderer);
         renderBlastVisuals();
-        player.render(shapeRenderer);
+        player.render(shapeRenderer, batch);
         projectileManager.renderDebug(shapeRenderer);
 
         // --- UI & PROJECTED WORLD TEXT PASS ---
@@ -1058,21 +1079,21 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        shapeRenderer.setColor(0.05f, 0.06f, 0.10f, 0.78f);
-        shapeRenderer.rect(18f, UI_HEIGHT - 146f, 455f, 128f);
+        shapeRenderer.setColor(0.05f, 0.06f, 0.10f, 0.80f);
+        shapeRenderer.rect(18f, UI_HEIGHT - 154f, 490f, 136f);
 
         // Player HP bar
         float hpBarX = 32f;
-        float hpBarY = UI_HEIGHT - 44f;
+        float hpBarY = UI_HEIGHT - 48f;
         float hpBarW = 240f;
-        float hpBarH = 16f;
+        float hpBarH = 22f;
         shapeRenderer.setColor(0.22f, 0.10f, 0.12f, 1f);
         shapeRenderer.rect(hpBarX, hpBarY, hpBarW, hpBarH);
         shapeRenderer.setColor(player.isInvulnerable() ? Color.GOLD : new Color(0.22f, 0.85f, 0.42f, 1f));
         shapeRenderer.rect(hpBarX, hpBarY, hpBarW * player.getHpPercent(), hpBarH);
 
         // Roll cooldown bar
-        float rollBarX = hpBarX + hpBarW + 22f;
+        float rollBarX = hpBarX + hpBarW + 18f;
         float rollBarW = 160f;
         shapeRenderer.setColor(0.18f, 0.20f, 0.26f, 1f);
         shapeRenderer.rect(rollBarX, hpBarY, rollBarW, hpBarH);
@@ -1095,24 +1116,44 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         batch.begin();
 
         // Top-left HUD text
-        drawLeftText("HP: " + player.getHp() + " / " + player.getMaxHp(),
-            hpBarX + 8f, hpBarY + 14f, 1.05f, Color.WHITE);
-        drawLeftText(player.getRollCooldownRatio() >= 1f ? "ROLL READY" : "ROLL COOLDOWN",
-            rollBarX + 8f, hpBarY + 14f, 0.95f, Color.WHITE);
+        String hpText = "HP: " + player.getHp() + " / " + player.getMaxHp();
+        drawLeftText(bodyFont, hpText, hpBarX + 8f, getBarCenteredY(bodyFont, hpText, 0.85f, hpBarY, hpBarH),
+            0.85f, Color.WHITE);
+        String rollText = player.getRollCooldownRatio() >= 1f ? "Roll Ready" : "Cooldown";
+        drawLeftText(bodyFont, rollText, rollBarX + 8f, getBarCenteredY(bodyFont, rollText, 0.85f, hpBarY, hpBarH),
+            0.85f, Color.WHITE);
 
         String zone = world.getZoneName(player.getX(), player.getY());
         String weaponName = player.hasWeapon() ? formatWeaponName(player.getWeapon().getType()) : "None";
         String runInfo = levelState.getRunInfoText(settings);
-        drawLeftText(zone, 30f, UI_HEIGHT - 64f, 1.25f, Color.WHITE);
-        drawLeftText("Weapon: " + weaponName + runInfo,
-            30f, UI_HEIGHT - 92f, 1.15f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
-        drawLeftText(interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
-            30f, UI_HEIGHT - 118f, 1.0f, Color.LIGHT_GRAY);
+        drawLeftText(bodyFont, zone, 30f, UI_HEIGHT - 64f, 1.0f, Color.WHITE);
+        drawLeftText(bodyFont, "Weapon: " + weaponName + runInfo,
+            30f, UI_HEIGHT - 92f, 0.92f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
+        drawLeftText(bodyFont, interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
+            30f, UI_HEIGHT - 122f, 0.85f, Color.LIGHT_GRAY);
 
-        // Level HUD labels and prompts
+        // equipped weapon icon inside HUD box
+        if (player.hasWeapon()) {
+            WeaponType wType = player.getWeapon().getType();
+            TextureRegion wIcon = AssetsManager.getInstance().getWeaponRegion(wType);
+            if (wIcon != null) {
+                float iconH = 38f;
+                float aspect = (float) wIcon.getRegionWidth() / Math.max(1f, wIcon.getRegionHeight());
+                float iconW = Math.min(38f, iconH * aspect);
+                float ix = 492f - iconW;
+                float iy = UI_HEIGHT - 134f;
+                if (wType == WeaponType.BOW) {
+                    batch.draw(wIcon, ix, iy, iconW / 2f, iconH / 2f, iconW, iconH, -1f, 1f, 0f);
+                } else {
+                    batch.draw(wIcon, ix, iy, iconW, iconH);
+                }
+            }
+        }
+
+        // level HUD labels and prompts
         levelState.renderHudText(this, interactKey);
 
-        // Level SFX popup
+        // level SFX popup
         String activeSfx = null;
         Color sfxColor = Color.GOLD;
         String levelSfx = levelState.getActiveSfxPopup();
@@ -1126,12 +1167,12 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         if (activeSfx != null) {
             float jx = (shakeRng.nextFloat() * 2f - 1f) * 6f;
             float jy = (shakeRng.nextFloat() * 2f - 1f) * 4f;
-            drawCenteredText(activeSfx, UI_WIDTH / 2f + jx, UI_HEIGHT - 165f + jy, 2.7f, Color.BLACK);
-            drawCenteredText(activeSfx, UI_WIDTH / 2f + jx - 2f, UI_HEIGHT - 163f + jy, 2.7f, sfxColor);
+            drawCenteredText(headerFont, activeSfx, UI_WIDTH / 2f + jx, UI_HEIGHT - 165f + jy, 1.25f, Color.BLACK);
+            drawCenteredText(headerFont, activeSfx, UI_WIDTH / 2f + jx - 2f, UI_HEIGHT - 163f + jy, 1.25f, sfxColor);
         }
 
         // Floating damage numbers
-        floatingText.render(batch, font, worldViewport, uiViewport);
+        floatingText.render(batch, menuFont, worldViewport, uiViewport, 0.95f);
 
         if (DevConfig.isEnabled()) {
             drawLeftText("[DEV] F1: Warp Menu  |  F2: Boss  |  F5-F9: Levels",
@@ -1179,11 +1220,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         batch.begin();
         if (speaker != null) {
-            drawLeftText(speaker, boxX + 24f, boxY + boxH - 18f, 1.25f, Color.GOLD);
+            drawLeftText(menuFont, speaker, boxX + 24f, boxY + boxH - 16f, 0.85f, Color.GOLD);
         }
-        drawLeftText(text, boxX + 24f, boxY + boxH - 54f, 1.35f, Color.WHITE);
+        drawLeftText(bodyFont, text, boxX + 24f, boxY + boxH - 56f, 1.0f, Color.WHITE);
         if (hint != null) {
-            drawLeftText(hint, boxX + boxW - 210f, boxY + 24f, 1.05f, Color.LIGHT_GRAY);
+            drawLeftText(bodyFont, hint, boxX + boxW - 210f, boxY + 26f, 0.88f, Color.LIGHT_GRAY);
         }
         batch.end();
     }
@@ -1287,11 +1328,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         String[] options;
         switch (overlayState) {
             case PAUSE -> {
-                title = "PAUSED";
+                title = "Paused";
                 options = PAUSE_OPTIONS;
             }
             case DIFFICULTY_SELECT -> {
-                title = "SELECT DIFFICULTY";
+                title = "Select Difficulty";
                 options = DIFFICULTY_OPTIONS;
             }
             case UPGRADE_SELECT -> {
@@ -1315,43 +1356,70 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         }
 
         batch.begin();
-        drawCenteredText(title, UI_WIDTH / 2f, boxY + boxH - 36f, 1.75f, titleColor);
+        drawCenteredText(headerFont, title, UI_WIDTH / 2f, boxY + boxH - 28f, 0.88f, titleColor);
         if (subtitle != null) {
-            drawCenteredText(subtitle, UI_WIDTH / 2f, boxY + boxH - 72f, 1.1f, Color.LIGHT_GRAY);
+            drawCenteredText(bodyFont, subtitle, UI_WIDTH / 2f, boxY + boxH - 76f, 0.92f, Color.LIGHT_GRAY);
         }
 
         if (overlayState == OverlayState.UPGRADE_SELECT) {
+            WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
+            TextureRegion icon = AssetsManager.getInstance().getWeaponRegion(equipped);
+            if (icon != null) {
+                float iconH = 44f;
+                float aspect = (float) icon.getRegionWidth() / Math.max(1f, icon.getRegionHeight());
+                float iconW = Math.min(48f, iconH * aspect);
+                float ix = boxX + 34f;
+                float iy = boxY + boxH - 68f;
+                if (equipped == WeaponType.BOW) {
+                    batch.draw(icon, ix, iy, iconW / 2f, iconH / 2f, iconW, iconH, -1f, 1f, 0f);
+                } else {
+                    batch.draw(icon, ix, iy, iconW, iconH);
+                }
+            }
+
             float startY = boxY + boxH - 122f;
             float rowStep = 82f;
             for (int i = 0; i < currentUpgradeChoices.length; i++) {
                 boolean selected = (i == menuIndex);
                 WeaponBuff buff = currentUpgradeChoices[i];
                 String label = selected ? "> " + buff.getDisplayName() + " <" : buff.getDisplayName();
-                drawCenteredText(label, UI_WIDTH / 2f, startY - i * rowStep, 1.40f,
+                drawCenteredText(menuFont, label, UI_WIDTH / 2f, startY - i * rowStep, 0.95f,
                     selected ? Color.GOLD : Color.WHITE);
-                drawCenteredText(buff.getDescription(), UI_WIDTH / 2f, startY - i * rowStep - 26f, 0.98f,
+                drawCenteredText(bodyFont, buff.getDescription(), UI_WIDTH / 2f, startY - i * rowStep - 26f, 0.84f,
                     selected ? Color.CYAN : Color.LIGHT_GRAY);
             }
         } else {
             boolean isDev = (overlayState == OverlayState.DEV_WARP);
-            float startY = boxY + boxH - (isDev ? 104f : (subtitle != null ? 130f : 105f));
+            float startY = boxY + boxH - (isDev ? 104f : (subtitle != null ? 130f : 108f));
             float step = isDev ? 38f : 48f;
-            float optionScale = isDev ? 1.20f : 1.45f;
+            float optionScale = isDev ? 0.82f : 0.95f;
             for (int i = 0; i < options.length; i++) {
                 boolean selected = (i == menuIndex);
                 String label = selected ? "> " + options[i] + " <" : options[i];
-                drawCenteredText(label, UI_WIDTH / 2f, startY - i * step, optionScale,
+                drawCenteredText(menuFont, label, UI_WIDTH / 2f, startY - i * step, optionScale,
                     selected ? Color.GOLD : Color.WHITE);
             }
         }
 
-        drawCenteredText("W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
-            UI_WIDTH / 2f, boxY + 28f, 1.1f, Color.GRAY);
+        drawCenteredText(bodyFont, "W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
+            UI_WIDTH / 2f, boxY + 30f, 0.88f, Color.GRAY);
         batch.end();
+    }
+
+    private float getBarCenteredY(BitmapFont f, String text, float scale, float barY, float barH) {
+        f.getData().setScale(scale);
+        layout.setText(f, text);
+        float textY = barY + (barH + layout.height) / 2f;
+        f.getData().setScale(1f);
+        return textY;
     }
 
     @Override
     public void drawWorldText(String text, float worldX, float worldY, float scale, Color color) {
+        drawWorldText(bodyFont, text, worldX, worldY, scale * 0.82f, color);
+    }
+
+    private void drawWorldText(BitmapFont f, String text, float worldX, float worldY, float scale, Color color) {
         tmpProj.set(worldX, worldY, 0f);
         worldViewport.project(tmpProj);
         float normX = (tmpProj.x - worldViewport.getScreenX()) / Math.max(1f, worldViewport.getScreenWidth());
@@ -1363,29 +1431,40 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             return;
         }
 
-        font.getData().setScale(scale);
-        layout.setText(font, text);
+        f.getData().setScale(scale);
+        layout.setText(f, text);
 
-        font.setColor(0f, 0f, 0f, 0.85f);
-        font.draw(batch, text, uiX - layout.width / 2f + 1.5f, uiY - 1.5f);
+        f.setColor(0f, 0f, 0f, 0.85f);
+        f.draw(batch, text, uiX - layout.width / 2f + 1.5f, uiY - 1.5f);
 
-        font.setColor(color);
-        font.draw(batch, text, uiX - layout.width / 2f, uiY);
+        f.setColor(color);
+        f.draw(batch, text, uiX - layout.width / 2f, uiY);
+        f.getData().setScale(1f);
     }
 
     @Override
     public void drawCenteredText(String text, float cx, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, cx - layout.width / 2f, y);
+        drawCenteredText(bodyFont, text, cx, y, scale * 0.85f, color);
+    }
+
+    private void drawCenteredText(BitmapFont f, String text, float cx, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        layout.setText(f, text);
+        f.draw(batch, text, cx - layout.width / 2f, y);
+        f.getData().setScale(1f);
     }
 
     @Override
     public void drawLeftText(String text, float x, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        font.draw(batch, text, x, y);
+        drawLeftText(bodyFont, text, x, y, scale * 0.85f, color);
+    }
+
+    private void drawLeftText(BitmapFont f, String text, float x, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        f.draw(batch, text, x, y);
+        f.getData().setScale(1f);
     }
 
     private String formatWeaponName(WeaponType type) {
@@ -1410,6 +1489,6 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         disposed = true;
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (batch != null) batch.dispose();
-        if (font != null) font.dispose();
+        if (ownsFallbackFont && fallbackFont != null) fallbackFont.dispose();
     }
 }

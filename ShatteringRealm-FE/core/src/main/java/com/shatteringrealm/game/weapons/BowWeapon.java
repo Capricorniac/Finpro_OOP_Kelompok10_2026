@@ -1,7 +1,10 @@
 package com.shatteringrealm.game.weapons;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.GameObject;
 import com.shatteringrealm.game.entities.player.Player;
@@ -9,6 +12,8 @@ import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.projectile.HomingMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.LinearMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.ProjectileMovementStrategy;
@@ -160,6 +165,12 @@ public class BowWeapon implements Weapon {
         if (projectileManager == null) return;
 
         ProjectileType preset = ProjectileType.ARROW;
+        AudioManager.getInstance().playSound(
+            AssetsManager.SFX_PLAYER_BOW_SHOOT,
+            0.85f,
+            MathUtils.random(0.95f, 1.05f),
+            0f
+        );
         boolean right = player.isFacingRight();
         float spawnX = player.getX() + (right ? 8f : -14f);
         float spawnY = player.getY() + Player.HEIGHT * 0.55f;
@@ -266,7 +277,50 @@ public class BowWeapon implements Weapon {
     }
 
     @Override
+    public void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
+        TextureRegion bowTex = AssetsManager.getInstance().getWeaponRegion(WeaponType.BOW);
+        if (batch == null || bowTex == null || player == null) {
+            renderDebug(sr, player);
+            return;
+        }
+
+        boolean facingRight = player.isFacingRight();
+        float h = 21f;
+        float aspect = (float) bowTex.getRegionWidth() / Math.max(1f, bowTex.getRegionHeight());
+        float w = Math.max(11f, h * aspect);
+        float originX = w / 2f;
+        float originY = h / 2f;
+
+        float recoil = isAttacking() ? (facingRight ? -2f : 2f) : 0f;
+        float centerX = player.getX() + (facingRight ? 6.5f : -6.5f) + recoil;
+        float centerY = player.getY() + Player.HEIGHT * 0.50f;
+        // Native bow.jpg curves left "( |", so flip horizontally when facing right "| )".
+        float scaleX = facingRight ? -1f : 1f;
+        float scaleY = isAttacking() ? 1.08f : 1f;
+
+        batch.begin();
+        batch.setColor(isAttacking() ? new Color(1f, 0.96f, 0.72f, 1f) : Color.WHITE);
+        batch.draw(
+            bowTex,
+            centerX - originX, centerY - originY,
+            originX, originY,
+            w, h,
+            scaleX, scaleY,
+            0f
+        );
+        batch.setColor(Color.WHITE);
+        batch.end();
+
+        if (charging && sr != null) {
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+            renderChargeOverlay(sr, player, facingRight);
+            sr.end();
+        }
+    }
+
+    @Override
     public void renderDebug(ShapeRenderer sr, Player player) {
+        if (sr == null || player == null) return;
         boolean right = player.isFacingRight();
         float bowX = right ? player.getX() + Player.WIDTH * 0.5f : player.getX() - Player.WIDTH * 0.5f - 3f;
         float bowY = player.getY() + Player.HEIGHT * 0.4f;
@@ -284,44 +338,46 @@ public class BowWeapon implements Weapon {
         sr.rect(bowX, bowY, 3f, 14f);
 
         if (charging) {
-            float ratio = getChargeRatio();
-            float speed = getArrowSpeed(ratio);
-            float gravity = getArrowGravity(ratio);
-            float angleDeg = getAimAngle(right, ratio);
-            float rad = (float) Math.toRadians(angleDeg);
-
-            float px = player.getX() + (right ? 8f : -14f) + ProjectileType.ARROW.getWidth() * 0.5f;
-            float py = player.getY() + Player.HEIGHT * 0.55f + ProjectileType.ARROW.getHeight() * 0.5f;
-            float pvx = (float) Math.cos(rad) * speed;
-            float pvy = (float) Math.sin(rad) * speed;
-
-            // trajectory preview line
-            sr.setColor(empowered ? Color.CYAN : (isFullyCharged() ? Color.GOLD : new Color(1f, 1f, 1f, 0.75f)));
-            float stepDt = 0.045f;
-            int steps = 14;
-            for (int i = 0; i < steps; i++) {
-                float nextVx = pvx;
-                float nextVy = pvy - gravity * stepDt;
-                float nextX = px + nextVx * stepDt;
-                float nextY = py + nextVy * stepDt;
-                sr.rectLine(px, py, nextX, nextY, isFullyCharged() ? 2.0f : 1.5f);
-                px = nextX;
-                py = nextY;
-                pvx = nextVx;
-                pvy = nextVy;
-            }
-
-            // small charge bar above player
-            float barW = 24f;
-            float barH = 3f;
-            float barX = player.getX() - barW * 0.5f;
-            float barY = player.getY() + Player.HEIGHT + 6f;
-            sr.setColor(new Color(0.15f, 0.15f, 0.2f, 0.85f));
-            sr.rect(barX, barY, barW, barH);
-            sr.setColor(empowered ? Color.CYAN : (isFullyCharged() ? Color.GOLD : Color.WHITE));
-            sr.rect(barX, barY, barW * ratio, barH);
+            renderChargeOverlay(sr, player, right);
         }
         sr.end();
+    }
+
+    private void renderChargeOverlay(ShapeRenderer sr, Player player, boolean right) {
+        float ratio = getChargeRatio();
+        float speed = getArrowSpeed(ratio);
+        float gravity = getArrowGravity(ratio);
+        float angleDeg = getAimAngle(right, ratio);
+        float rad = (float) Math.toRadians(angleDeg);
+
+        float px = player.getX() + (right ? 8f : -14f) + ProjectileType.ARROW.getWidth() * 0.5f;
+        float py = player.getY() + Player.HEIGHT * 0.55f + ProjectileType.ARROW.getHeight() * 0.5f;
+        float pvx = (float) Math.cos(rad) * speed;
+        float pvy = (float) Math.sin(rad) * speed;
+
+        sr.setColor(empowered ? Color.CYAN : (isFullyCharged() ? Color.GOLD : new Color(1f, 1f, 1f, 0.75f)));
+        float stepDt = 0.045f;
+        int steps = 14;
+        for (int i = 0; i < steps; i++) {
+            float nextVx = pvx;
+            float nextVy = pvy - gravity * stepDt;
+            float nextX = px + nextVx * stepDt;
+            float nextY = py + nextVy * stepDt;
+            sr.rectLine(px, py, nextX, nextY, isFullyCharged() ? 2.0f : 1.5f);
+            px = nextX;
+            py = nextY;
+            pvx = nextVx;
+            pvy = nextVy;
+        }
+
+        float barW = 24f;
+        float barH = 3f;
+        float barX = player.getX() - barW * 0.5f;
+        float barY = player.getY() + Player.HEIGHT + 6f;
+        sr.setColor(new Color(0.15f, 0.15f, 0.2f, 0.85f));
+        sr.rect(barX, barY, barW, barH);
+        sr.setColor(empowered ? Color.CYAN : (isFullyCharged() ? Color.GOLD : Color.WHITE));
+        sr.rect(barX, barY, barW * ratio, barH);
     }
 
     @Override

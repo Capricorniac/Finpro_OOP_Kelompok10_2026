@@ -1,6 +1,7 @@
 package com.shatteringrealm.game.world;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.CombatTarget;
@@ -8,6 +9,7 @@ import com.shatteringrealm.game.entities.HealthOrb;
 import com.shatteringrealm.game.entities.enemies.Enemy;
 import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
+import com.shatteringrealm.game.managers.AssetsManager;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -71,6 +73,10 @@ public class GameWorld {
         }
     }
 
+    public void renderBackground(ShapeRenderer sr, SpriteBatch batch, float camX, float camY, float viewW, float viewH) {
+        renderBackground(sr, camX, camY, viewW, viewH);
+    }
+
     public void renderBackground(ShapeRenderer sr, float camX, float camY, float viewW, float viewH) {
         sr.begin(ShapeRenderer.ShapeType.Line);
         sr.setColor(0.14f, 0.15f, 0.20f, 1f);
@@ -80,42 +86,97 @@ public class GameWorld {
         sr.end();
     }
 
-    public void render(ShapeRenderer sr) {
-        sr.begin(ShapeRenderer.ShapeType.Filled);
+    protected boolean useStoneTilePlatforms() {
+        return false;
+    }
 
-        for (Platform p : platforms) {
-            if (p instanceof MovingPlatform) {
-                sr.setColor(0.36f, 0.42f, 0.48f, 1f);
-                sr.rect(p.x, p.y, p.width, p.height);
-                sr.setColor(0.92f, 0.74f, 0.22f, 1f);
-                sr.rect(p.x, p.y + p.height - 2.5f, p.width, 2.5f);
-                sr.setColor(0.20f, 0.22f, 0.26f, 1f);
-                for (float sx = p.x + 6f; sx < p.x + p.width - 8f; sx += 14f) {
-                    sr.rect(sx, p.y + 1f, 6f, Math.max(2f, p.height - 5f));
-                }
-            } else if (p.oneWay) {
-                sr.setColor(0.32f, 0.39f, 0.48f, 1f);
-                sr.rect(p.x, p.y, p.width, p.height);
-                sr.setColor(0.62f, 0.72f, 0.85f, 1f);
-                sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
-                sr.setColor(0.18f, 0.22f, 0.28f, 1f);
-                for (float sx = p.x + 6f; sx < p.x + p.width - 8f; sx += 14f) {
-                    sr.rect(sx, p.y + 1f, 6f, Math.max(2f, p.height - 5f));
-                }
-            } else {
-                if (p.height > PLATFORM_HEIGHT + 2f && p.width < 120f) {
-                    sr.setColor(0.30f, 0.27f, 0.36f, 1f);
+    public void render(ShapeRenderer sr) {
+        render(sr, null);
+    }
+
+    public void render(ShapeRenderer sr, SpriteBatch batch) {
+        Texture stoneTex = (batch != null && useStoneTilePlatforms())
+            ? AssetsManager.getInstance().getStoneTileTexture()
+            : null;
+
+        if (stoneTex != null) {
+            float tileSize = 24f;
+            batch.begin();
+            for (Platform p : platforms) {
+                if (p instanceof MovingPlatform) {
+                    batch.setColor(0.75f, 0.80f, 0.88f, 1f);
+                } else if (p.oneWay) {
+                    batch.setColor(0.80f, 0.88f, 1.0f, 1f);
+                } else if (p.height > PLATFORM_HEIGHT + 2f && p.width < 120f) {
+                    batch.setColor(0.74f, 0.72f, 0.84f, 1f);
                 } else {
-                    sr.setColor(0.22f, 0.23f, 0.29f, 1f);
+                    batch.setColor(0.86f, 0.88f, 0.94f, 1f);
                 }
-                sr.rect(p.x, p.y, p.width, p.height);
-                sr.setColor(0.45f, 0.48f, 0.56f, 1f);
-                sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
+                float u = p.x / tileSize;
+                float u2 = (p.x + p.width) / tileSize;
+                float v = (p.y + p.height) / tileSize;
+                float v2 = p.y / tileSize;
+                batch.draw(stoneTex, p.x, p.y, p.width, p.height, u, v, u2, v2);
             }
+            batch.setColor(Color.WHITE);
+            batch.end();
+
+            // Subtle stone rim highlight on platform top edges
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+            for (Platform p : platforms) {
+                if (p instanceof MovingPlatform) {
+                    sr.setColor(0.92f, 0.74f, 0.22f, 1f);
+                    sr.rect(p.x, p.y + p.height - 2.5f, p.width, 2.5f);
+                } else if (p.oneWay) {
+                    sr.setColor(0.62f, 0.72f, 0.85f, 1f);
+                    sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
+                } else {
+                    sr.setColor(0.45f, 0.48f, 0.56f, 1f);
+                    sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
+                }
+            }
+            sr.end();
+        } else {
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+
+            for (Platform p : platforms) {
+                if (p instanceof MovingPlatform) {
+                    sr.setColor(0.36f, 0.42f, 0.48f, 1f);
+                    sr.rect(p.x, p.y, p.width, p.height);
+                    sr.setColor(0.92f, 0.74f, 0.22f, 1f);
+                    sr.rect(p.x, p.y + p.height - 2.5f, p.width, 2.5f);
+                    sr.setColor(0.20f, 0.22f, 0.26f, 1f);
+                    for (float sx = p.x + 6f; sx < p.x + p.width - 8f; sx += 14f) {
+                        sr.rect(sx, p.y + 1f, 6f, Math.max(2f, p.height - 5f));
+                    }
+                } else if (p.oneWay) {
+                    sr.setColor(0.32f, 0.39f, 0.48f, 1f);
+                    sr.rect(p.x, p.y, p.width, p.height);
+                    sr.setColor(0.62f, 0.72f, 0.85f, 1f);
+                    sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
+                    sr.setColor(0.18f, 0.22f, 0.28f, 1f);
+                    for (float sx = p.x + 6f; sx < p.x + p.width - 8f; sx += 14f) {
+                        sr.rect(sx, p.y + 1f, 6f, Math.max(2f, p.height - 5f));
+                    }
+                } else {
+                    if (p.height > PLATFORM_HEIGHT + 2f && p.width < 120f) {
+                        sr.setColor(0.30f, 0.27f, 0.36f, 1f);
+                    } else {
+                        sr.setColor(0.22f, 0.23f, 0.29f, 1f);
+                    }
+                    sr.rect(p.x, p.y, p.width, p.height);
+                    sr.setColor(0.45f, 0.48f, 0.56f, 1f);
+                    sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
+                }
+            }
+
+            sr.end();
         }
 
-        sr.end();
+        renderWorldDetails(sr, batch);
+    }
 
+    protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         renderWorldDetails(sr);
     }
 

@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.shatteringrealm.game.managers.AudioManager;
 
 /**
  * Shared Singleton holding global game settings: audio volume, brightness,
@@ -40,8 +41,15 @@ public final class GameSettings {
         return audioVolume;
     }
 
+    public void syncAudioVolume(float audioVolume) {
+        this.audioVolume = Math.max(0.0f, Math.min(1.0f, audioVolume));
+    }
+
     public void setAudioVolume(float audioVolume) {
         this.audioVolume = Math.max(0.0f, Math.min(1.0f, audioVolume));
+        if (Gdx.app != null) {
+            AudioManager.getInstance().setMasterVolume(this.audioVolume);
+        }
     }
 
     public float getBrightness() {

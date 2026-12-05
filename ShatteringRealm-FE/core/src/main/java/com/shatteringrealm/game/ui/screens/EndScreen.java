@@ -6,18 +6,22 @@ import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.shatteringrealm.game.ShatteringRealmGame;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.patterns.state.GameState;
 import com.shatteringrealm.game.patterns.state.ScreenState;
 import com.shatteringrealm.game.patterns.state.TrainingRoomState;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.systems.RunStats;
+import com.shatteringrealm.game.weapons.WeaponType;
 import java.util.List;
 
 // dedicated run summary screen shown on victory or defeat
@@ -38,7 +42,13 @@ public class EndScreen extends ScreenAdapter implements GameState {
     private Viewport viewport;
     private ShapeRenderer shapeRenderer;
     private SpriteBatch batch;
-    private BitmapFont font;
+    private BitmapFont headerFont;
+    private BitmapFont menuFont;
+    private BitmapFont bodyFont;
+    private BitmapFont fallbackFont;
+    private boolean ownsFallbackFont = false;
+    private Texture stoneTileTexture;
+    private TextureRegion weaponIcon;
     private final GlyphLayout layout = new GlyphLayout();
 
     private int menuIndex = 0;
@@ -67,7 +77,27 @@ public class EndScreen extends ScreenAdapter implements GameState {
 
         shapeRenderer = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+
+        AssetsManager assets = (game != null) ? game.getAssetsManager() : null;
+        if (assets != null) {
+            assets.initializeCustomAssets();
+            headerFont = assets.getHeaderFont();
+            menuFont = assets.getMenuFont();
+            bodyFont = assets.getBodyFont();
+            stoneTileTexture = assets.getStoneTileTexture();
+            weaponIcon = assets.getWeaponRegion(stats.getWeaponUsed());
+        }
+        if (headerFont == null || menuFont == null || bodyFont == null) {
+            fallbackFont = new BitmapFont();
+            ownsFallbackFont = true;
+            if (headerFont == null) headerFont = fallbackFont;
+            if (menuFont == null) menuFont = fallbackFont;
+            if (bodyFont == null) bodyFont = fallbackFont;
+        }
+
+        if (game != null && game.getAudioManager() != null) {
+            game.getAudioManager().fadeMusicTo(AssetsManager.MUSIC_STARTUP, 0.6f, true);
+        }
     }
 
     @Override
@@ -102,8 +132,31 @@ public class EndScreen extends ScreenAdapter implements GameState {
         shapeRenderer.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
 
-        float boxW = 720f;
-        float boxH = 540f;
+        if (stoneTileTexture != null) {
+            float tileSize = 96f;
+            batch.begin();
+            batch.setColor(0.20f, 0.22f, 0.30f, 1f);
+            batch.draw(
+                stoneTileTexture,
+                0f, 0f,
+                UI_WIDTH, UI_HEIGHT,
+                0f, UI_HEIGHT / tileSize,
+                UI_WIDTH / tileSize, 0f
+            );
+            batch.setColor(Color.WHITE);
+            batch.end();
+
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+            shapeRenderer.setColor(0.03f, 0.04f, 0.08f, 0.36f);
+            shapeRenderer.rect(0f, 0f, UI_WIDTH, UI_HEIGHT);
+            shapeRenderer.end();
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+        }
+
+        float boxW = 760f;
+        float boxH = 560f;
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
 
@@ -119,7 +172,7 @@ public class EndScreen extends ScreenAdapter implements GameState {
         shapeRenderer.rect(boxX, boxY, boxW, boxH);
         shapeRenderer.setColor(accentColor);
         shapeRenderer.rect(boxX + 4f, boxY + 4f, boxW - 8f, boxH - 8f);
-        shapeRenderer.line(boxX + 36f, boxY + boxH - 102f, boxX + boxW - 36f, boxY + boxH - 102f);
+        shapeRenderer.line(boxX + 36f, boxY + boxH - 106f, boxX + boxW - 36f, boxY + boxH - 106f);
         shapeRenderer.line(boxX + 36f, boxY + 132f, boxX + boxW - 36f, boxY + 132f);
         shapeRenderer.end();
 
@@ -128,26 +181,39 @@ public class EndScreen extends ScreenAdapter implements GameState {
         String subtitle = stats.isVictory()
             ? "You conquered all realms!"
             : "Your run has ended.";
-        drawCenteredText(title, UI_WIDTH / 2f, boxY + boxH - 30f, 2.2f, accentColor);
-        drawCenteredText(subtitle, UI_WIDTH / 2f, boxY + boxH - 72f, 1.15f, Color.LIGHT_GRAY);
+        drawCenteredText(headerFont, title, UI_WIDTH / 2f, boxY + boxH - 28f, 1.05f, accentColor);
+        drawCenteredText(bodyFont, subtitle, UI_WIDTH / 2f, boxY + boxH - 76f, 1.0f, Color.LIGHT_GRAY);
 
-        float labelX = boxX + 54f;
-        float valueX = boxX + 260f;
-        float rowY = boxY + boxH - 130f;
+        float labelX = boxX + 52f;
+        float valueX = boxX + 270f;
+        float rowY = boxY + boxH - 134f;
 
-        drawLeftText("Enemies Killed:", labelX, rowY, 1.25f, Color.LIGHT_GRAY);
-        drawLeftText(String.valueOf(stats.getEnemiesKilled()), valueX, rowY, 1.25f, Color.GOLD);
+        if (weaponIcon != null) {
+            float iconH = 48f;
+            float aspect = (float) weaponIcon.getRegionWidth() / Math.max(1f, weaponIcon.getRegionHeight());
+            float iconW = Math.min(64f, iconH * aspect);
+            float ix = boxX + boxW - 56f - iconW;
+            float iy = rowY - 54f;
+            if (stats.getWeaponUsed() == WeaponType.BOW) {
+                batch.draw(weaponIcon, ix, iy, iconW / 2f, iconH / 2f, iconW, iconH, -1f, 1f, 0f);
+            } else {
+                batch.draw(weaponIcon, ix, iy, iconW, iconH);
+            }
+        }
+
+        drawLeftText(menuFont, "Enemies Killed:", labelX, rowY, 0.86f, Color.LIGHT_GRAY);
+        drawLeftText(menuFont, String.valueOf(stats.getEnemiesKilled()), valueX, rowY, 0.86f, Color.GOLD);
 
         rowY -= 36f;
-        drawLeftText("Weapon Used:", labelX, rowY, 1.25f, Color.LIGHT_GRAY);
-        drawLeftText(stats.getWeaponDisplayName(), valueX, rowY, 1.25f, Color.CYAN);
+        drawLeftText(menuFont, "Weapon Used:", labelX, rowY, 0.86f, Color.LIGHT_GRAY);
+        drawLeftText(menuFont, stats.getWeaponDisplayName(), valueX, rowY, 0.86f, Color.CYAN);
 
         rowY -= 36f;
-        drawLeftText("Difficulty:", labelX, rowY, 1.25f, Color.LIGHT_GRAY);
-        drawLeftText(stats.getDifficulty().getDisplayName(), valueX, rowY, 1.25f, Color.WHITE);
+        drawLeftText(menuFont, "Difficulty:", labelX, rowY, 0.86f, Color.LIGHT_GRAY);
+        drawLeftText(menuFont, stats.getDifficulty().getDisplayName(), valueX, rowY, 0.86f, Color.WHITE);
 
         rowY -= 40f;
-        drawLeftText("Buffs Chosen:", labelX, rowY, 1.25f, Color.LIGHT_GRAY);
+        drawLeftText(menuFont, "Buffs Chosen:", labelX, rowY, 0.86f, Color.LIGHT_GRAY);
 
         List<String> buffLines = stats.getGroupedBuffLines();
         int visibleCount = Math.min(buffLines.size(), MAX_VISIBLE_BUFF_LINES);
@@ -156,38 +222,40 @@ public class EndScreen extends ScreenAdapter implements GameState {
 
         for (int i = 0; i < drawnRows; i++) {
             Color buffColor = "None".equals(buffLines.get(i)) ? Color.GRAY : Color.GREEN;
-            drawLeftText("- " + buffLines.get(i), valueX, rowY - i * 28f, 1.15f, buffColor);
+            drawLeftText(bodyFont, "- " + buffLines.get(i), valueX, rowY - i * 26f, 0.95f, buffColor);
         }
         if (overflow) {
             int remaining = buffLines.size() - drawnRows;
-            drawLeftText("+ " + remaining + " more", valueX, rowY - drawnRows * 28f, 1.1f, Color.LIGHT_GRAY);
+            drawLeftText(bodyFont, "+ " + remaining + " more", valueX, rowY - drawnRows * 26f, 0.92f, Color.LIGHT_GRAY);
         }
 
-        float optionY = boxY + 104f;
+        float optionY = boxY + 106f;
         for (int i = 0; i < OPTIONS.length; i++) {
             boolean selected = (i == menuIndex);
             String label = selected ? "> " + OPTIONS[i] + " <" : OPTIONS[i];
-            drawCenteredText(label, UI_WIDTH / 2f, optionY - i * 36f, 1.35f, selected ? Color.GOLD : Color.WHITE);
+            drawCenteredText(menuFont, label, UI_WIDTH / 2f, optionY - i * 36f, 1.0f, selected ? Color.GOLD : Color.WHITE);
         }
 
-        drawCenteredText("W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
-            UI_WIDTH / 2f, boxY + 26f, 1.05f, Color.GRAY);
+        drawCenteredText(bodyFont, "W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
+            UI_WIDTH / 2f, boxY + 26f, 0.90f, Color.GRAY);
         batch.end();
 
         GameSettings.getInstance().renderBrightnessOverlay(shapeRenderer, UI_WIDTH, UI_HEIGHT);
     }
 
-    private void drawCenteredText(String text, float cx, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, cx - layout.width / 2f, y);
+    private void drawCenteredText(BitmapFont f, String text, float cx, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        layout.setText(f, text);
+        f.draw(batch, text, cx - layout.width / 2f, y);
+        f.getData().setScale(1f);
     }
 
-    private void drawLeftText(String text, float x, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        font.draw(batch, text, x, y);
+    private void drawLeftText(BitmapFont f, String text, float x, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        f.draw(batch, text, x, y);
+        f.getData().setScale(1f);
     }
 
     @Override
@@ -207,6 +275,6 @@ public class EndScreen extends ScreenAdapter implements GameState {
         disposed = true;
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (batch != null) batch.dispose();
-        if (font != null) font.dispose();
+        if (ownsFallbackFont && fallbackFont != null) fallbackFont.dispose();
     }
 }

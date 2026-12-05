@@ -26,13 +26,14 @@ public class ShatteringRealmGame extends Game {
     public void create() {
         assetsManager = new AssetsManager();
         audioManager = new AudioManager(assetsManager);
+        GameSettings.getInstance().syncAudioVolume(audioManager.getMasterVolume());
         stateManager = new GameStateManager();
 
         GameScreen.LevelType devStart = DevConfig.resolveStartLevel();
         if (devStart != null) {
-            assetsManager.loadMusic("audio/music/phase1.mp3");
-            assetsManager.loadSound("audio/sfx/wall_jump.mp3");
+            assetsManager.queueCoreAssets();
             assetsManager.finishLoading();
+            assetsManager.initializeCustomAssets();
 
             Difficulty diff = DevConfig.resolveStartDifficulty();
             GameSettings.getInstance().setDifficulty(diff);

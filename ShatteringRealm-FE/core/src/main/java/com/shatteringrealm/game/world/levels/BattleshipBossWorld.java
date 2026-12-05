@@ -2,6 +2,7 @@ package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.bosses.BossPart;
@@ -12,6 +13,8 @@ import com.shatteringrealm.game.entities.hazards.FallingStrikeHazard;
 import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AnimatedGif;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.world.GameWorld;
@@ -457,31 +460,58 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     @Override
-    protected void renderWorldDetails(ShapeRenderer sr) {
+    protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         super.renderWorldDetails(sr);
 
         float portalProg = getBridgeEscapePortalProgress();
         if (portalProg > 0f && commandBridge != null) {
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            float cx = commandBridge.getCenterX();
-            float cy = commandBridge.getCenterY();
-            float rw = 34f * portalProg;
-            float rh = 54f * portalProg;
-            sr.setColor(0.55f, 0.18f, 0.90f, 1f);
-            sr.rect(cx - rw / 2f, cy - rh / 2f, rw, rh);
-            sr.setColor(0.92f, 0.72f, 1f, 1f);
-            sr.rect(cx - rw * 0.25f, cy - rh * 0.25f, rw * 0.5f, rh * 0.5f);
-            sr.end();
+            AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
+            TextureRegion frame = (portalAnim != null)
+                ? portalAnim.getProgressAndLoopFrame(portalProg, bgAnimTime, 9)
+                : null;
+            if (frame != null) {
+                float cx = commandBridge.getCenterX();
+                float cy = commandBridge.getCenterY();
+                float size = 64f;
+                batch.begin();
+                batch.draw(frame, cx - size / 2f, cy - size / 2f, size, size);
+                batch.end();
+            } else {
+                sr.begin(ShapeRenderer.ShapeType.Filled);
+                float cx = commandBridge.getCenterX();
+                float cy = commandBridge.getCenterY();
+                float rw = 34f * portalProg;
+                float rh = 54f * portalProg;
+                sr.setColor(0.55f, 0.18f, 0.90f, 1f);
+                sr.rect(cx - rw / 2f, cy - rh / 2f, rw, rh);
+                sr.setColor(0.92f, 0.72f, 1f, 1f);
+                sr.rect(cx - rw * 0.25f, cy - rh * 0.25f, rw * 0.5f, rh * 0.5f);
+                sr.end();
+            }
         }
         if (exitPortalActive) {
-            float pulse = 0.78f + 0.22f * (float) Math.sin(bgAnimTime * 5f);
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            sr.setColor(0.45f * pulse, 0.15f, 0.85f * pulse, 1f);
-            sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
-            sr.setColor(0.85f, 0.65f, 1f, 1f);
-            sr.rect(exitPortalBounds.x + 8f, exitPortalBounds.y + 8f,
-                exitPortalBounds.width - 16f, exitPortalBounds.height - 16f);
-            sr.end();
+            AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
+            TextureRegion frame = (portalAnim != null)
+                ? portalAnim.getOpeningAndLoopFrame(bgAnimTime, 9)
+                : null;
+            if (frame != null) {
+                float drawW = 64f;
+                float drawH = 64f;
+                float drawX = exitPortalBounds.x + (exitPortalBounds.width - drawW) * 0.5f;
+                float drawY = exitPortalBounds.y - 1f;
+                batch.begin();
+                batch.draw(frame, drawX, drawY, drawW, drawH);
+                batch.end();
+            } else {
+                float pulse = 0.78f + 0.22f * (float) Math.sin(bgAnimTime * 5f);
+                sr.begin(ShapeRenderer.ShapeType.Filled);
+                sr.setColor(0.45f * pulse, 0.15f, 0.85f * pulse, 1f);
+                sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
+                sr.setColor(0.85f, 0.65f, 1f, 1f);
+                sr.rect(exitPortalBounds.x + 8f, exitPortalBounds.y + 8f,
+                    exitPortalBounds.width - 16f, exitPortalBounds.height - 16f);
+                sr.end();
+            }
         }
     }
 
@@ -494,6 +524,11 @@ public class BattleshipBossWorld extends GameWorld {
                 strike.renderSprite(batch);
             }
         }
+    }
+
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr) {
+        renderWorldDetails(sr, null);
     }
 
     @Override

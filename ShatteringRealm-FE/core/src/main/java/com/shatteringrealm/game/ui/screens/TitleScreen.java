@@ -7,14 +7,18 @@ import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.shatteringrealm.game.ShatteringRealmGame;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.GameSettings;
+import com.shatteringrealm.game.weapons.WeaponType;
 
 /**
  * Indie RPG-style Title Screen with keyboard-only navigation.
@@ -53,7 +57,15 @@ public class TitleScreen extends ScreenAdapter {
     private Viewport viewport;
     private ShapeRenderer shapeRenderer;
     private SpriteBatch batch;
-    private BitmapFont font;
+    private BitmapFont titleFont;
+    private BitmapFont headerFont;
+    private BitmapFont menuFont;
+    private BitmapFont bodyFont;
+    private BitmapFont fallbackFont;
+    private boolean ownsFallbackFont = false;
+    private Texture stoneTileTexture;
+    private TextureRegion warAxeEmblem;
+    private TextureRegion bowEmblem;
     private final GlyphLayout layout = new GlyphLayout();
 
     private MenuState state = MenuState.MAIN;
@@ -78,7 +90,31 @@ public class TitleScreen extends ScreenAdapter {
 
         shapeRenderer = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+
+        AssetsManager assets = game.getAssetsManager();
+        if (assets != null) {
+            assets.initializeCustomAssets();
+            titleFont = assets.getTitleFont();
+            headerFont = assets.getHeaderFont();
+            menuFont = assets.getMenuFont();
+            bodyFont = assets.getBodyFont();
+            stoneTileTexture = assets.getStoneTileTexture();
+            warAxeEmblem = assets.getWeaponRegion(WeaponType.WAR_AXE);
+            bowEmblem = assets.getWeaponRegion(WeaponType.BOW);
+        }
+
+        if (titleFont == null || headerFont == null || menuFont == null || bodyFont == null) {
+            fallbackFont = new BitmapFont();
+            ownsFallbackFont = true;
+            if (titleFont == null) titleFont = fallbackFont;
+            if (headerFont == null) headerFont = fallbackFont;
+            if (menuFont == null) menuFont = fallbackFont;
+            if (bodyFont == null) bodyFont = fallbackFont;
+        }
+
+        if (game.getAudioManager() != null) {
+            game.getAudioManager().fadeMusicTo(AssetsManager.MUSIC_STARTUP, 0.4f, true);
+        }
 
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
@@ -105,6 +141,8 @@ public class TitleScreen extends ScreenAdapter {
         shapeRenderer.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
 
+        renderGothicBackdrop();
+
         switch (state) {
             case MAIN -> renderMainMenu();
             case SETTINGS -> renderSettingsMenu();
@@ -113,6 +151,31 @@ public class TitleScreen extends ScreenAdapter {
         }
 
         GameSettings.getInstance().renderBrightnessOverlay(shapeRenderer, UI_WIDTH, UI_HEIGHT);
+    }
+
+    private void renderGothicBackdrop() {
+        if (stoneTileTexture != null) {
+            float tileSize = 96f;
+            batch.begin();
+            batch.setColor(0.22f, 0.24f, 0.32f, 1f);
+            batch.draw(
+                stoneTileTexture,
+                0f, 0f,
+                UI_WIDTH, UI_HEIGHT,
+                0f, UI_HEIGHT / tileSize,
+                UI_WIDTH / tileSize, 0f
+            );
+            batch.setColor(Color.WHITE);
+            batch.end();
+
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+            shapeRenderer.setColor(0.03f, 0.04f, 0.08f, 0.30f);
+            shapeRenderer.rect(0f, 0f, UI_WIDTH, UI_HEIGHT);
+            shapeRenderer.end();
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+        }
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -217,20 +280,22 @@ public class TitleScreen extends ScreenAdapter {
     // ══════════════════════════════════════════════════════════════
 
     private void renderMainMenu() {
-        // Subtle RPG decorative grid background
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        shapeRenderer.setColor(0.11f, 0.12f, 0.18f, 1f);
-        for (float gx = 0; gx <= UI_WIDTH; gx += 64f) {
-            shapeRenderer.line(gx, 0f, gx, UI_HEIGHT);
+        // Subtle grid accent only when stone tiles aren't loaded
+        if (stoneTileTexture == null) {
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+            shapeRenderer.setColor(0.11f, 0.12f, 0.18f, 1f);
+            for (float gx = 0; gx <= UI_WIDTH; gx += 64f) {
+                shapeRenderer.line(gx, 0f, gx, UI_HEIGHT);
+            }
+            for (float gy = 0; gy <= UI_HEIGHT; gy += 64f) {
+                shapeRenderer.line(0f, gy, UI_WIDTH, gy);
+            }
+            shapeRenderer.end();
         }
-        for (float gy = 0; gy <= UI_HEIGHT; gy += 64f) {
-            shapeRenderer.line(0f, gy, UI_WIDTH, gy);
-        }
-        shapeRenderer.end();
 
         // Top Title Box
-        float titleBoxW = 760f;
-        float titleBoxH = 140f;
+        float titleBoxW = 780f;
+        float titleBoxH = 148f;
         float titleBoxX = (UI_WIDTH - titleBoxW) / 2f;
         float titleBoxY = UI_HEIGHT - 210f;
         drawFramedBox(titleBoxX, titleBoxY, titleBoxW, titleBoxH, false);
@@ -248,25 +313,43 @@ public class TitleScreen extends ScreenAdapter {
             drawFramedBox(bx, by, bw, btnH, i == mainIndex);
         }
 
-        // Text pass
+        // Text & Emblem pass
         batch.begin();
-        drawCenteredText("SHATTERING REALM", UI_WIDTH / 2f, titleBoxY + 95f, 3.2f, Color.WHITE);
-        drawCenteredText("A Roguelike Action Platformer", UI_WIDTH / 2f, titleBoxY + 38f, 1.3f, new Color(0.72f, 0.76f, 0.88f, 1f));
+        if (warAxeEmblem != null) {
+            float eh = 72f;
+            float aspect = (float) warAxeEmblem.getRegionWidth() / Math.max(1f, warAxeEmblem.getRegionHeight());
+            float ew = eh * aspect;
+            batch.draw(warAxeEmblem, titleBoxX + 34f, titleBoxY + (titleBoxH - eh) / 2f, ew, eh);
+        }
+        if (bowEmblem != null) {
+            float eh = 72f;
+            float aspect = (float) bowEmblem.getRegionWidth() / Math.max(1f, bowEmblem.getRegionHeight());
+            float ew = Math.max(36f, eh * aspect);
+            float bx = titleBoxX + titleBoxW - 34f - ew;
+            float by = titleBoxY + (titleBoxH - eh) / 2f;
+            batch.draw(bowEmblem, bx, by, ew / 2f, eh / 2f, ew, eh, -1f, 1f, 0f);
+        }
+
+        drawCenteredText(titleFont, "Shattering Realm", UI_WIDTH / 2f, titleBoxY + 114f, 1.0f,
+            new Color(1f, 0.88f, 0.42f, 1f));
+        drawCenteredText(bodyFont, "A Roguelike Action Platformer", UI_WIDTH / 2f, titleBoxY + 42f, 1.05f,
+            new Color(0.80f, 0.84f, 0.94f, 1f));
 
         for (int i = 0; i < MAIN_OPTIONS.length; i++) {
             float by = startY - i * (btnH + gap);
             boolean selected = (i == mainIndex);
             String label = selected ? "> " + MAIN_OPTIONS[i] + " <" : MAIN_OPTIONS[i];
-            drawCenteredText(label, UI_WIDTH / 2f, by + 37f, 1.65f, selected ? Color.GOLD : Color.WHITE);
+            float textY = getVerticallyCenteredTextY(menuFont, label, 1.0f, by, btnH);
+            drawCenteredText(menuFont, label, UI_WIDTH / 2f, textY, 1.0f, selected ? Color.GOLD : Color.WHITE);
         }
 
-        drawCenteredText("W/S or Arrows: Navigate   |   ENTER / SPACE: Select",
-            UI_WIDTH / 2f, 44f, 1.2f, Color.GRAY);
+        drawCenteredText(bodyFont, "W/S or Arrows: Navigate   |   ENTER / SPACE: Select",
+            UI_WIDTH / 2f, 44f, 0.95f, Color.LIGHT_GRAY);
         batch.end();
     }
 
     private void renderSettingsMenu() {
-        float boxW = 680f;
+        float boxW = 700f;
         float boxH = 440f;
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
@@ -280,43 +363,43 @@ public class TitleScreen extends ScreenAdapter {
         float barW = 280f;
         float barH = 20f;
 
-        float volBarY = boxY + 290f;
+        float volBarY = boxY + 286f;
         drawSliderBar(barX, volBarY, barW, barH, settings.getAudioVolume(), settingsIndex == 0);
 
-        float brightBarY = boxY + 220f;
+        float brightBarY = boxY + 216f;
         float brightNorm = (settings.getBrightness() - 0.3f) / 1.0f;
         drawSliderBar(barX, brightBarY, barW, barH, brightNorm, settingsIndex == 1);
 
         // Text pass
         batch.begin();
-        drawCenteredText("SETTINGS", UI_WIDTH / 2f, boxY + boxH - 36f, 2.2f, Color.GOLD);
+        drawCenteredText(headerFont, "Settings", UI_WIDTH / 2f, boxY + boxH - 30f, 1.0f, Color.GOLD);
 
-        float rowLabelX = boxX + 60f;
-        drawLeftText("Audio Volume", rowLabelX, volBarY + 18f, 1.45f,
+        float rowLabelX = boxX + 56f;
+        drawLeftText(menuFont, "Audio Volume", rowLabelX, volBarY + 22f, 0.90f,
             settingsIndex == 0 ? Color.GOLD : Color.WHITE);
-        drawLeftText(Math.round(settings.getAudioVolume() * 100) + "%", barX + barW + 18f, volBarY + 18f, 1.35f,
+        drawLeftText(menuFont, Math.round(settings.getAudioVolume() * 100) + "%", barX + barW + 18f, volBarY + 22f, 0.85f,
             settingsIndex == 0 ? Color.GOLD : Color.LIGHT_GRAY);
 
-        drawLeftText("Brightness", rowLabelX, brightBarY + 18f, 1.45f,
+        drawLeftText(menuFont, "Brightness", rowLabelX, brightBarY + 22f, 0.90f,
             settingsIndex == 1 ? Color.GOLD : Color.WHITE);
-        drawLeftText(Math.round(settings.getBrightness() * 100) + "%", barX + barW + 18f, brightBarY + 18f, 1.35f,
+        drawLeftText(menuFont, Math.round(settings.getBrightness() * 100) + "%", barX + barW + 18f, brightBarY + 22f, 0.85f,
             settingsIndex == 1 ? Color.GOLD : Color.LIGHT_GRAY);
 
         String controlsText = (settingsIndex == 2 ? "> Controls <" : "Controls");
-        drawCenteredText(controlsText, UI_WIDTH / 2f, boxY + 150f, 1.55f,
+        drawCenteredText(menuFont, controlsText, UI_WIDTH / 2f, boxY + 150f, 1.0f,
             settingsIndex == 2 ? Color.GOLD : Color.WHITE);
 
         String backText = (settingsIndex == 3 ? "> Back <" : "Back");
-        drawCenteredText(backText, UI_WIDTH / 2f, boxY + 90f, 1.55f,
+        drawCenteredText(menuFont, backText, UI_WIDTH / 2f, boxY + 92f, 1.0f,
             settingsIndex == 3 ? Color.GOLD : Color.WHITE);
 
-        drawCenteredText("LEFT / RIGHT: Adjust Bars   |   ENTER: Open   |   ESC: Back",
-            UI_WIDTH / 2f, boxY + 34f, 1.15f, Color.GRAY);
+        drawCenteredText(bodyFont, "LEFT / RIGHT: Adjust Bars   |   ENTER: Open   |   ESC: Back",
+            UI_WIDTH / 2f, boxY + 34f, 0.90f, Color.GRAY);
         batch.end();
     }
 
     private void renderControlsMenu() {
-        float boxW = 720f;
+        float boxW = 740f;
         float boxH = 560f;
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
@@ -325,7 +408,7 @@ public class TitleScreen extends ScreenAdapter {
 
         // Highlight selected row background
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        float rowStartY = boxY + boxH - 110f;
+        float rowStartY = boxY + boxH - 104f;
         float rowStep = 40f;
         float highlightY = rowStartY - controlsIndex * rowStep - 24f;
         shapeRenderer.setColor(0.20f, 0.22f, 0.34f, 1f);
@@ -333,7 +416,7 @@ public class TitleScreen extends ScreenAdapter {
         shapeRenderer.end();
 
         batch.begin();
-        drawCenteredText("CONTROLS", UI_WIDTH / 2f, boxY + boxH - 32f, 2.0f, Color.GOLD);
+        drawCenteredText(headerFont, "Controls", UI_WIDTH / 2f, boxY + boxH - 28f, 0.95f, Color.GOLD);
 
         for (int i = 0; i < CONTROL_LABELS.length; i++) {
             float ry = rowStartY - i * rowStep;
@@ -341,20 +424,20 @@ public class TitleScreen extends ScreenAdapter {
             Color rowColor = selected ? Color.GOLD : Color.WHITE;
 
             if (i < 8) {
-                drawLeftText((selected ? "> " : "  ") + CONTROL_LABELS[i], boxX + 60f, ry, 1.35f, rowColor);
+                drawLeftText(menuFont, (selected ? "> " : "  ") + CONTROL_LABELS[i], boxX + 56f, ry, 0.85f, rowColor);
                 String keyText = (waitingForKey && pendingControlSlot == i)
                     ? "[ Press any key... ]"
                     : "[ " + Input.Keys.toString(getControlBinding(i)) + " ]";
                 Color keyColor = (waitingForKey && pendingControlSlot == i) ? Color.CYAN : rowColor;
-                drawRightText(keyText, boxX + boxW - 60f, ry, 1.35f, keyColor);
+                drawRightText(menuFont, keyText, boxX + boxW - 56f, ry, 0.85f, keyColor);
             } else {
                 String label = selected ? "> " + CONTROL_LABELS[i] + " <" : CONTROL_LABELS[i];
-                drawCenteredText(label, UI_WIDTH / 2f, ry, 1.4f, rowColor);
+                drawCenteredText(menuFont, label, UI_WIDTH / 2f, ry, 0.90f, rowColor);
             }
         }
 
-        drawCenteredText("ENTER: Rebind Key   |   ESC: Cancel / Back",
-            UI_WIDTH / 2f, boxY + 32f, 1.15f, Color.GRAY);
+        drawCenteredText(bodyFont, "ENTER: Rebind Key   |   ESC: Cancel / Back",
+            UI_WIDTH / 2f, boxY + 32f, 0.90f, Color.GRAY);
         batch.end();
     }
 
@@ -373,11 +456,11 @@ public class TitleScreen extends ScreenAdapter {
         shapeRenderer.end();
 
         batch.begin();
-        drawCenteredText("HELP", UI_WIDTH / 2f, boxY + boxH - 30f, 2.0f, Color.GOLD);
-        drawCenteredText("[ Help Guide Image Placeholder ]",
-            UI_WIDTH / 2f, UI_HEIGHT / 2f + 12f, 1.5f, new Color(0.55f, 0.60f, 0.72f, 1f));
-        drawCenteredText("Press ESC or ENTER to return",
-            UI_WIDTH / 2f, boxY + 38f, 1.25f, Color.GRAY);
+        drawCenteredText(headerFont, "Help", UI_WIDTH / 2f, boxY + boxH - 28f, 0.95f, Color.GOLD);
+        drawCenteredText(menuFont, "[ Help Guide Image Placeholder ]",
+            UI_WIDTH / 2f, UI_HEIGHT / 2f + 12f, 1.0f, new Color(0.55f, 0.60f, 0.72f, 1f));
+        drawCenteredText(bodyFont, "Press ESC or ENTER to return",
+            UI_WIDTH / 2f, boxY + 38f, 0.95f, Color.GRAY);
         batch.end();
     }
 
@@ -415,24 +498,35 @@ public class TitleScreen extends ScreenAdapter {
         shapeRenderer.end();
     }
 
-    private void drawCenteredText(String text, float cx, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, cx - layout.width / 2f, y);
+    private float getVerticallyCenteredTextY(BitmapFont f, String text, float scale, float boxY, float boxH) {
+        f.getData().setScale(scale);
+        layout.setText(f, text);
+        float textY = boxY + (boxH + layout.height) / 2f;
+        f.getData().setScale(1f);
+        return textY;
     }
 
-    private void drawLeftText(String text, float x, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        font.draw(batch, text, x, y);
+    private void drawCenteredText(BitmapFont f, String text, float cx, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        layout.setText(f, text);
+        f.draw(batch, text, cx - layout.width / 2f, y);
+        f.getData().setScale(1f);
     }
 
-    private void drawRightText(String text, float rightX, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, rightX - layout.width, y);
+    private void drawLeftText(BitmapFont f, String text, float x, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        f.draw(batch, text, x, y);
+        f.getData().setScale(1f);
+    }
+
+    private void drawRightText(BitmapFont f, String text, float rightX, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        layout.setText(f, text);
+        f.draw(batch, text, rightX - layout.width, y);
+        f.getData().setScale(1f);
     }
 
     private int getControlBinding(int slot) {
@@ -480,6 +574,6 @@ public class TitleScreen extends ScreenAdapter {
     public void dispose() {
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (batch != null) batch.dispose();
-        if (font != null) font.dispose();
+        if (ownsFallbackFont && fallbackFont != null) fallbackFont.dispose();
     }
 }

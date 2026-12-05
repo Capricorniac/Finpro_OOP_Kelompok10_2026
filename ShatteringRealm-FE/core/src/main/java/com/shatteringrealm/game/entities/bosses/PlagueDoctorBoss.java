@@ -12,6 +12,8 @@ import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.projectile.HomingMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.LinearMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.ProjectileMovementStrategy;
@@ -232,6 +234,7 @@ public class PlagueDoctorBoss extends CombatTarget {
                     p.setColor(canParry ? Color.GOLD : new Color(0.50f, 0.90f, 0.30f, 1f));
                 }
             }
+            AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_SHOOT, 0.60f, 0.10f, 0.96f, 1.12f);
         } else if (attackKind == 1) {
             // Attack 2: P1 summons dragon OR villager; P2 summons BOTH
             boolean spawnDragon = phase2 || rng.nextBoolean();
@@ -322,6 +325,7 @@ public class PlagueDoctorBoss extends CombatTarget {
                 }
             }
         }
+        AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_SHOOT, 0.66f, 0.12f, 0.82f, 0.96f);
     }
 
     private void spawnCenterProjectile(ProjectileManager pm, float angleDeg, float speed, float offsetRadius) {

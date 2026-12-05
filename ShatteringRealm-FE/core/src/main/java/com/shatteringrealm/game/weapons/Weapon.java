@@ -1,5 +1,6 @@
 package com.shatteringrealm.game.weapons;
 
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.player.Player;
@@ -22,5 +23,8 @@ public interface Weapon {
     default void setBonusDamage(int amount) {}
     default void onUpdateCombat(Player player, ProjectileManager projectileManager) {}
     Rectangle getMeleeHitbox(Player player);
+    default void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
+        renderDebug(sr, player);
+    }
     void renderDebug(ShapeRenderer sr, Player player);
 }

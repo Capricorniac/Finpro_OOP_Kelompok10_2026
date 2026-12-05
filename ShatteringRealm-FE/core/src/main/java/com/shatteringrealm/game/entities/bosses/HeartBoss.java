@@ -17,6 +17,8 @@ import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.projectile.LinearMovementStrategy;
 import com.shatteringrealm.game.systems.EnemyFactory;
 import com.shatteringrealm.game.systems.ProjectileManager;
@@ -229,6 +231,7 @@ public class HeartBoss extends CombatTarget {
                 spawnHeartBullet(pm, cx, cy, angle, bulletSpeed * 1.08f, dmg, parry);
             }
         }
+        AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_SHOOT, 0.58f, 0.12f, 0.72f, 0.88f);
     }
 
     private void spawnHeartBullet(ProjectileManager pm, float x, float y, float angleDeg,

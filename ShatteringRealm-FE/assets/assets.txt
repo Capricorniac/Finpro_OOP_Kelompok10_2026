@@ -1,3 +1,14 @@
 audio/music/phase1.mp3
 audio/music/startup.mp3
+audio/sfx/enemy_shoot.mp3
+audio/sfx/player_bow_shoot.mp3
+audio/sfx/player_walk.mp3
 audio/sfx/wall_jump.mp3
+fonts/FetteClassicUNZFraktur.ttf
+fonts/FetteUNZFraktur.ttf
+fonts/OFL-FAQ.txt
+fonts/Open Font License.txt
+textures/bow.jpg
+textures/portal.gif
+textures/stone tiles 2.png
+textures/waraxe.jpg

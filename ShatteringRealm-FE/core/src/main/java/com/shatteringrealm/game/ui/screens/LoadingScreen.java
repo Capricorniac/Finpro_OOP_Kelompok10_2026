@@ -2,6 +2,7 @@ package com.shatteringrealm.game.ui.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -10,6 +11,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.shatteringrealm.game.ShatteringRealmGame;
 import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 
 /**
  * LoadingScreen queues assets via {@link AssetsManager}, renders an animated
@@ -49,9 +51,7 @@ public class LoadingScreen extends ScreenAdapter {
      * Enqueue all initial game assets (textures, sounds, music, fonts).
      */
     private void queueAssets() {
-        AssetsManager assets = game.getAssetsManager();
-        assets.loadMusic("audio/music/phase1.mp3");
-        assets.loadSound("audio/sfx/wall_jump.mp3");
+        game.getAssetsManager().queueCoreAssets();
     }
 
     @Override
@@ -64,6 +64,12 @@ public class LoadingScreen extends ScreenAdapter {
         AssetsManager assets = game.getAssetsManager();
         boolean finished = assets.update();
         float progress = assets.getProgress();
+
+        // start startup song as soon as it finishes streaming during loading
+        AudioManager audio = game.getAudioManager();
+        if (audio != null && !audio.isMusicPlaying() && assets.isLoaded(AssetsManager.MUSIC_STARTUP, Music.class)) {
+            audio.playMusic(AssetsManager.MUSIC_STARTUP, true);
+        }
 
         // 3. Render the progress bar
         shapeRenderer.setProjectionMatrix(camera.combined);
@@ -86,8 +92,9 @@ public class LoadingScreen extends ScreenAdapter {
 
         shapeRenderer.end();
 
-        // 4. Once 100% loaded, transition to the game screen (or main menu)
+        // 4. Once 100% loaded, initialize cutouts/GIFs and transition to the title screen
         if (finished) {
+            assets.initializeCustomAssets();
             game.setScreen(new TitleScreen(game));
             dispose();
         }
