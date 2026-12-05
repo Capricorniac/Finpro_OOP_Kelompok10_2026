@@ -8,3 +8,7 @@ fonts/FetteClassicUNZFraktur.ttf
 fonts/FetteUNZFraktur.ttf
 fonts/OFL-FAQ.txt
 fonts/Open Font License.txt
+textures/bow.jpg
+textures/portal.gif
+textures/stone tiles 2.png
+textures/waraxe.jpg
