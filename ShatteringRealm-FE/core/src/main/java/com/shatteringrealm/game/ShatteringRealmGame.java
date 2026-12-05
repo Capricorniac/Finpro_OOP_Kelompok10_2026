@@ -4,6 +4,7 @@ import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
+import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.ui.screens.LoadingScreen;
 
 public class ShatteringRealmGame extends Game {
@@ -15,6 +16,7 @@ public class ShatteringRealmGame extends Game {
     public void create() {
         assetsManager = new AssetsManager();
         audioManager = new AudioManager(assetsManager);
+        GameSettings.getInstance().syncAudioVolume(audioManager.getMasterVolume());
         setScreen(new LoadingScreen(this));
     }
 

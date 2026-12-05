@@ -1,11 +1,16 @@
 package com.shatteringrealm.game.weapons;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -139,6 +144,66 @@ public class WarAxeWeapon implements Weapon {
 
         hitboxRect.set(startX, startY, CLEAVE_REACH, CLEAVE_HEIGHT);
         return hitboxRect;
+    }
+
+    @Override
+    public void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
+        TextureRegion axeTex = AssetsManager.getInstance().getWeaponRegion(WeaponType.WAR_AXE);
+        if (batch == null || axeTex == null || player == null) {
+            renderDebug(sr, player);
+            return;
+        }
+
+        // Translucent cleave + gold perfect-parry window indicator while swinging
+        Rectangle cleave = getMeleeHitbox(player);
+        if (cleave != null && sr != null) {
+            Rectangle perfectBox = getPerfectParryHitbox(player);
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+            sr.setColor(1f, 0.50f, 0.31f, 0.26f);
+            sr.rect(cleave.x, cleave.y, cleave.width, cleave.height);
+            if (perfectBox != null) {
+                sr.setColor(1f, 0.84f, 0f, 0.55f);
+                sr.rect(perfectBox.x, perfectBox.y, perfectBox.width, perfectBox.height);
+            }
+            sr.end();
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+        }
+
+        boolean facingRight = player.isFacingRight();
+        float h = 24f;
+        float aspect = (float) axeTex.getRegionWidth() / Math.max(1f, axeTex.getRegionHeight());
+        float w = h * aspect;
+        float originX = w * 0.16f;
+        float originY = h * 0.16f;
+
+        float scaleX = facingRight ? 1f : -1f;
+        float handX = player.getX() + (facingRight ? 2f : -2f);
+        float handY = player.getY() + 11f;
+        float rotation;
+        if (swingTimer > 0f) {
+            float t = 1f - (swingTimer / SWING_DURATION);
+            float eased = 1f - (1f - t) * (1f - t);
+            float swingDeg = 58f - 130f * eased;
+            rotation = facingRight ? swingDeg : -swingDeg;
+            handX += (facingRight ? 5f : -5f) * eased;
+        } else {
+            rotation = facingRight ? 14f : -14f;
+        }
+
+        batch.begin();
+        batch.setColor(isAttacking() ? new Color(1f, 0.96f, 0.80f, 1f) : Color.WHITE);
+        batch.draw(
+            axeTex,
+            handX - originX, handY - originY,
+            originX, originY,
+            w, h,
+            scaleX, 1f,
+            rotation
+        );
+        batch.setColor(Color.WHITE);
+        batch.end();
     }
 
     @Override

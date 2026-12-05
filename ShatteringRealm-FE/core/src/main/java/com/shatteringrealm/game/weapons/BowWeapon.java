@@ -1,11 +1,16 @@
 package com.shatteringrealm.game.weapons;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 
 // bow weapon
@@ -58,6 +63,13 @@ public class BowWeapon implements Weapon {
         cooldownTimer = cooldown;
         drawFlashTimer = 0.08f;
 
+        AudioManager.getInstance().playSound(
+            AssetsManager.SFX_PLAYER_BOW_SHOOT,
+            0.85f,
+            MathUtils.random(0.95f, 1.05f),
+            0f
+        );
+
         boolean right = player.isFacingRight();
         float spawnX = player.getX() + (right ? 8f : -14f);
         float spawnY = player.getY() + Player.HEIGHT * 0.55f;
@@ -89,6 +101,42 @@ public class BowWeapon implements Weapon {
     @Override
     public Rectangle getMeleeHitbox(Player player) {
         return null;
+    }
+
+    @Override
+    public void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
+        TextureRegion bowTex = AssetsManager.getInstance().getWeaponRegion(WeaponType.BOW);
+        if (batch == null || bowTex == null || player == null) {
+            renderDebug(sr, player);
+            return;
+        }
+
+        boolean facingRight = player.isFacingRight();
+        float h = 21f;
+        float aspect = (float) bowTex.getRegionWidth() / Math.max(1f, bowTex.getRegionHeight());
+        float w = Math.max(11f, h * aspect);
+        float originX = w / 2f;
+        float originY = h / 2f;
+
+        float recoil = isAttacking() ? (facingRight ? -2f : 2f) : 0f;
+        float centerX = player.getX() + (facingRight ? 6.5f : -6.5f) + recoil;
+        float centerY = player.getY() + Player.HEIGHT * 0.50f;
+        // Native bow.jpg curves left "( |", so flip horizontally when facing right "| )".
+        float scaleX = facingRight ? -1f : 1f;
+        float scaleY = isAttacking() ? 1.08f : 1f;
+
+        batch.begin();
+        batch.setColor(isAttacking() ? new Color(1f, 0.96f, 0.72f, 1f) : Color.WHITE);
+        batch.draw(
+            bowTex,
+            centerX - originX, centerY - originY,
+            originX, originY,
+            w, h,
+            scaleX, scaleY,
+            0f
+        );
+        batch.setColor(Color.WHITE);
+        batch.end();
     }
 
     @Override

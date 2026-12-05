@@ -1,6 +1,8 @@
 package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.bosses.BattleshipPart;
 import com.shatteringrealm.game.entities.bosses.BattleshipPart.TurretKind;
@@ -10,6 +12,8 @@ import com.shatteringrealm.game.entities.hazards.ExplosiveBarrel;
 import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AnimatedGif;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.world.GameWorld;
@@ -450,11 +454,25 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     @Override
-    protected void renderWorldDetails(ShapeRenderer sr) {
+    protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         super.renderWorldDetails(sr);
 
         float portalProg = getBridgeEscapePortalProgress();
         if (portalProg > 0f && commandBridge != null) {
+            AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
+            if (portalAnim != null) {
+                TextureRegion frame = portalAnim.getProgressAndLoopFrame(portalProg, bgAnimTime, 9);
+                if (frame != null) {
+                    float cx = commandBridge.getCenterX();
+                    float cy = commandBridge.getCenterY();
+                    float size = 64f;
+                    batch.begin();
+                    batch.draw(frame, cx - size / 2f, cy - size / 2f, size, size);
+                    batch.end();
+                    return;
+                }
+            }
+
             sr.begin(ShapeRenderer.ShapeType.Filled);
             float cx = commandBridge.getCenterX();
             float cy = commandBridge.getCenterY();
@@ -466,6 +484,11 @@ public class BattleshipBossWorld extends GameWorld {
             sr.rect(cx - rw * 0.25f, cy - rh * 0.25f, rw * 0.5f, rh * 0.5f);
             sr.end();
         }
+    }
+
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr) {
+        renderWorldDetails(sr, null);
     }
 
     @Override

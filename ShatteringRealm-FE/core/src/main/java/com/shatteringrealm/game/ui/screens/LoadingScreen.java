@@ -49,9 +49,7 @@ public class LoadingScreen extends ScreenAdapter {
      * Enqueue all initial game assets (textures, sounds, music, fonts).
      */
     private void queueAssets() {
-        AssetsManager assets = game.getAssetsManager();
-        assets.loadMusic("audio/music/phase1.mp3");
-        assets.loadSound("audio/sfx/wall_jump.mp3");
+        game.getAssetsManager().queueCoreAssets();
     }
 
     @Override
@@ -86,8 +84,9 @@ public class LoadingScreen extends ScreenAdapter {
 
         shapeRenderer.end();
 
-        // 4. Once 100% loaded, transition to the game screen (or main menu)
+        // 4. Once 100% loaded, initialize cutouts/GIFs and transition to the title screen
         if (finished) {
+            assets.initializeCustomAssets();
             game.setScreen(new TitleScreen(game));
             dispose();
         }

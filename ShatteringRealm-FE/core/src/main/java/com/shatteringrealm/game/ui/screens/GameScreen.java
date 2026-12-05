@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
@@ -27,6 +28,7 @@ import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.systems.ProjectileManager;
@@ -99,7 +101,11 @@ public class GameScreen extends ScreenAdapter {
 
     private ShapeRenderer shapeRenderer;
     private SpriteBatch batch;
-    private BitmapFont font;
+    private BitmapFont headerFont;
+    private BitmapFont menuFont;
+    private BitmapFont bodyFont;
+    private BitmapFont fallbackFont;
+    private boolean ownsFallbackFont = false;
     private final GlyphLayout layout = new GlyphLayout();
     private final Vector3 tmpProj = new Vector3();
 
@@ -157,7 +163,22 @@ public class GameScreen extends ScreenAdapter {
 
         shapeRenderer = new ShapeRenderer();
         batch = new SpriteBatch();
-        font = new BitmapFont();
+
+        AssetsManager assets = game.getAssetsManager();
+        if (assets != null) {
+            assets.initializeCustomAssets();
+            headerFont = assets.getHeaderFont();
+            menuFont = assets.getMenuFont();
+            bodyFont = assets.getBodyFont();
+        }
+        if (headerFont == null || menuFont == null || bodyFont == null) {
+            fallbackFont = new BitmapFont();
+            ownsFallbackFont = true;
+            if (headerFont == null) headerFont = fallbackFont;
+            if (menuFont == null) menuFont = fallbackFont;
+            if (bodyFont == null) bodyFont = fallbackFont;
+        }
+
         floatingText = new FloatingDamageText();
 
         world = (levelType == LevelType.BATTLESHIP_BOSS)
@@ -178,7 +199,7 @@ public class GameScreen extends ScreenAdapter {
         updateCamera(0f, 1f);
 
         if (game.getAudioManager() != null) {
-            game.getAudioManager().playMusic("audio/music/phase1.mp3", true);
+            game.getAudioManager().fadeMusicTo(AssetsManager.MUSIC_PHASE1, 0.7f, true);
         }
     }
 
@@ -201,11 +222,12 @@ public class GameScreen extends ScreenAdapter {
         // --- WORLD RENDER PASS ---
         worldViewport.apply();
         shapeRenderer.setProjectionMatrix(worldCamera.combined);
-        world.renderBackground(shapeRenderer, worldCamera.position.x, worldCamera.position.y, WORLD_WIDTH, WORLD_HEIGHT);
-        world.render(shapeRenderer);
+        batch.setProjectionMatrix(worldCamera.combined);
+        world.renderBackground(shapeRenderer, batch, worldCamera.position.x, worldCamera.position.y, WORLD_WIDTH, WORLD_HEIGHT);
+        world.render(shapeRenderer, batch);
         world.renderTelegraphs(shapeRenderer);
         renderBlastVisuals();
-        player.render(shapeRenderer);
+        player.render(shapeRenderer, batch);
         projectileManager.renderDebug(shapeRenderer);
 
         // --- UI & PROJECTED WORLD TEXT PASS ---
@@ -766,21 +788,21 @@ public class GameScreen extends ScreenAdapter {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        shapeRenderer.setColor(0.05f, 0.06f, 0.10f, 0.78f);
-        shapeRenderer.rect(18f, UI_HEIGHT - 146f, 455f, 128f);
+        shapeRenderer.setColor(0.05f, 0.06f, 0.10f, 0.80f);
+        shapeRenderer.rect(18f, UI_HEIGHT - 154f, 490f, 136f);
 
         // Player HP bar
         float hpBarX = 32f;
-        float hpBarY = UI_HEIGHT - 44f;
+        float hpBarY = UI_HEIGHT - 48f;
         float hpBarW = 240f;
-        float hpBarH = 16f;
+        float hpBarH = 22f;
         shapeRenderer.setColor(0.22f, 0.10f, 0.12f, 1f);
         shapeRenderer.rect(hpBarX, hpBarY, hpBarW, hpBarH);
         shapeRenderer.setColor(player.isInvulnerable() ? Color.GOLD : new Color(0.22f, 0.85f, 0.42f, 1f));
         shapeRenderer.rect(hpBarX, hpBarY, hpBarW * player.getHpPercent(), hpBarH);
 
         // Roll cooldown bar
-        float rollBarX = hpBarX + hpBarW + 22f;
+        float rollBarX = hpBarX + hpBarW + 18f;
         float rollBarW = 160f;
         shapeRenderer.setColor(0.18f, 0.20f, 0.26f, 1f);
         shapeRenderer.rect(rollBarX, hpBarY, rollBarW, hpBarH);
@@ -805,40 +827,60 @@ public class GameScreen extends ScreenAdapter {
         batch.begin();
 
         // Top-left HUD text
-        drawLeftText("HP: " + player.getHp() + " / " + player.getMaxHp(),
-            hpBarX + 8f, hpBarY + 14f, 1.05f, Color.WHITE);
-        drawLeftText(player.getRollCooldownRatio() >= 1f ? "ROLL READY" : "ROLL COOLDOWN",
-            rollBarX + 8f, hpBarY + 14f, 0.95f, Color.WHITE);
+        String hpText = "HP: " + player.getHp() + " / " + player.getMaxHp();
+        drawLeftText(bodyFont, hpText, hpBarX + 8f, getBarCenteredY(bodyFont, hpText, 0.85f, hpBarY, hpBarH),
+            0.85f, Color.WHITE);
+        String rollText = player.getRollCooldownRatio() >= 1f ? "Roll Ready" : "Cooldown";
+        drawLeftText(bodyFont, rollText, rollBarX + 8f, getBarCenteredY(bodyFont, rollText, 0.85f, hpBarY, hpBarH),
+            0.85f, Color.WHITE);
 
         String zone = world.getZoneName(player.getX(), player.getY());
         String weaponName = player.hasWeapon() ? formatWeaponName(player.getWeapon().getType()) : "None";
         String runInfo = (world instanceof BattleshipBossWorld bw)
             ? "   |   " + settings.getDifficulty().getDisplayName() + "   |   Seed: " + bw.getSeedLabel()
             : "";
-        drawLeftText(zone, 30f, UI_HEIGHT - 64f, 1.25f, Color.WHITE);
-        drawLeftText("Weapon: " + weaponName + runInfo,
-            30f, UI_HEIGHT - 92f, 1.15f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
-        drawLeftText(interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
-            30f, UI_HEIGHT - 118f, 1.0f, Color.LIGHT_GRAY);
+        drawLeftText(bodyFont, zone, 30f, UI_HEIGHT - 64f, 1.0f, Color.WHITE);
+        drawLeftText(bodyFont, "Weapon: " + weaponName + runInfo,
+            30f, UI_HEIGHT - 92f, 0.92f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
+        drawLeftText(bodyFont, interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
+            30f, UI_HEIGHT - 122f, 0.85f, Color.LIGHT_GRAY);
+
+        // Equipped weapon icon inside HUD box
+        if (player.hasWeapon()) {
+            WeaponType wType = player.getWeapon().getType();
+            TextureRegion wIcon = AssetsManager.getInstance().getWeaponRegion(wType);
+            if (wIcon != null) {
+                float iconH = 38f;
+                float aspect = (float) wIcon.getRegionWidth() / Math.max(1f, wIcon.getRegionHeight());
+                float iconW = Math.min(38f, iconH * aspect);
+                float ix = 492f - iconW;
+                float iy = UI_HEIGHT - 134f;
+                if (wType == WeaponType.BOW) {
+                    batch.draw(wIcon, ix, iy, iconW / 2f, iconH / 2f, iconW, iconH, -1f, 1f, 0f);
+                } else {
+                    batch.draw(wIcon, ix, iy, iconW, iconH);
+                }
+            }
+        }
 
         // Training room world-projected labels & interact prompts
         if (world instanceof TrainingRoomWorld trainingWorld) {
             for (TrainingRoomWorld.WeaponPedestal ped : trainingWorld.getPedestals()) {
-                drawWorldText(ped.label, ped.getCenterX(), ped.getTopY() + 38f, 1.1f, ped.accentColor);
+                drawWorldText(bodyFont, ped.label, ped.getCenterX(), ped.getTopY() + 40f, 0.85f, ped.accentColor);
             }
-            drawWorldText("PORTAL", trainingWorld.getPortal().getCenterX(),
-                trainingWorld.getPortal().getTopY() + 12f, 1.1f, new Color(0.85f, 0.55f, 1f, 1f));
+            drawWorldText(bodyFont, "PORTAL", trainingWorld.getPortal().getCenterX(),
+                trainingWorld.getPortal().getTopY() + 12f, 0.85f, new Color(0.85f, 0.55f, 1f, 1f));
 
             TrainingRoomWorld.WeaponPedestal nearPed = trainingWorld.getNearbyPedestal(player);
             if (nearPed != null) {
-                drawWorldText("[" + interactKey + "] Equip " + nearPed.label,
-                    nearPed.getCenterX(), nearPed.getTopY() + 56f, 1.35f, Color.WHITE);
+                drawWorldText(menuFont, "[" + interactKey + "] Equip " + nearPed.label,
+                    nearPed.getCenterX(), nearPed.getTopY() + 60f, 0.90f, Color.WHITE);
             } else if (trainingWorld.isNearPortal(player)) {
                 String prompt = player.hasWeapon()
                     ? "[" + interactKey + "] Enter Portal"
                     : "Equip a weapon first!";
-                drawWorldText(prompt, trainingWorld.getPortal().getCenterX(),
-                    trainingWorld.getPortal().getTopY() + 30f, 1.35f,
+                drawWorldText(menuFont, prompt, trainingWorld.getPortal().getCenterX(),
+                    trainingWorld.getPortal().getTopY() + 34f, 0.90f,
                     player.hasWeapon() ? Color.WHITE : Color.SALMON);
             }
         }
@@ -871,13 +913,13 @@ public class GameScreen extends ScreenAdapter {
                 bridgeStatus = "PHASE 2 — CAPTAIN'S COMMAND BRIDGE (" + bridge.getHp() + "/" + bridge.getMaxHp() + ")";
                 statusColor = Color.ORANGE;
             }
-            drawCenteredText(bridgeStatus, UI_WIDTH / 2f + 160f, UI_HEIGHT - 24f, 1.2f, statusColor);
+            drawCenteredText(bodyFont, bridgeStatus, UI_WIDTH / 2f + 160f, UI_HEIGHT - 22f, 0.95f, statusColor);
 
             if (bossWorld.getBossPhase() == BattleshipBossWorld.BossPhase.PHASE_1_TURRETS) {
                 for (BattleshipPart turret : bossWorld.getTurrets()) {
                     if (turret.isActive() && turret.getTurretState() == BattleshipPart.TurretState.VULNERABLE) {
-                        drawWorldText("VULNERABLE!", turret.getCenterX(),
-                            turret.getY() + turret.getHeight() + 18f, 1.1f, Color.GOLD);
+                        drawWorldText(menuFont, "VULNERABLE!", turret.getCenterX(),
+                            turret.getY() + turret.getHeight() + 20f, 0.85f, Color.GOLD);
                     }
                 }
             }
@@ -896,12 +938,12 @@ public class GameScreen extends ScreenAdapter {
         if (activeSfx != null) {
             float jx = (shakeRng.nextFloat() * 2f - 1f) * 6f;
             float jy = (shakeRng.nextFloat() * 2f - 1f) * 4f;
-            drawCenteredText(activeSfx, UI_WIDTH / 2f + jx, UI_HEIGHT - 165f + jy, 2.7f, Color.BLACK);
-            drawCenteredText(activeSfx, UI_WIDTH / 2f + jx - 2f, UI_HEIGHT - 163f + jy, 2.7f, sfxColor);
+            drawCenteredText(headerFont, activeSfx, UI_WIDTH / 2f + jx, UI_HEIGHT - 165f + jy, 1.25f, Color.BLACK);
+            drawCenteredText(headerFont, activeSfx, UI_WIDTH / 2f + jx - 2f, UI_HEIGHT - 163f + jy, 1.25f, sfxColor);
         }
 
         // Floating damage numbers
-        floatingText.render(batch, font, worldViewport, uiViewport);
+        floatingText.render(batch, menuFont, worldViewport, uiViewport, 0.95f);
 
         batch.end();
 
@@ -945,11 +987,11 @@ public class GameScreen extends ScreenAdapter {
 
         batch.begin();
         if (speaker != null) {
-            drawLeftText(speaker, boxX + 24f, boxY + boxH - 18f, 1.25f, Color.GOLD);
+            drawLeftText(menuFont, speaker, boxX + 24f, boxY + boxH - 16f, 0.85f, Color.GOLD);
         }
-        drawLeftText(text, boxX + 24f, boxY + boxH - 54f, 1.35f, Color.WHITE);
+        drawLeftText(bodyFont, text, boxX + 24f, boxY + boxH - 56f, 1.0f, Color.WHITE);
         if (hint != null) {
-            drawLeftText(hint, boxX + boxW - 210f, boxY + 24f, 1.05f, Color.LIGHT_GRAY);
+            drawLeftText(bodyFont, hint, boxX + boxW - 210f, boxY + 26f, 0.88f, Color.LIGHT_GRAY);
         }
         batch.end();
     }
@@ -1014,20 +1056,20 @@ public class GameScreen extends ScreenAdapter {
         String[] options;
         switch (overlayState) {
             case PAUSE -> {
-                title = "PAUSED";
+                title = "Paused";
                 options = PAUSE_OPTIONS;
             }
             case DIFFICULTY_SELECT -> {
-                title = "SELECT DIFFICULTY";
+                title = "Select Difficulty";
                 options = DIFFICULTY_OPTIONS;
             }
             case STAGE_CLEAR -> {
-                title = "BATTLESHIP BRIDGE DESTROYED!";
+                title = "Battleship Destroyed!";
                 subtitle = "The Captain fled to another realm! [Boss Buff Slot: TBD]";
                 options = CLEAR_OPTIONS;
             }
             case GAME_OVER -> {
-                title = "GAME OVER";
+                title = "Game Over";
                 subtitle = "Your run ended aboard the Land Battleship.";
                 titleColor = Color.SALMON;
                 options = GAME_OVER_OPTIONS;
@@ -1038,25 +1080,33 @@ public class GameScreen extends ScreenAdapter {
         }
 
         batch.begin();
-        drawCenteredText(title, UI_WIDTH / 2f, boxY + boxH - 36f, 1.75f, titleColor);
+        drawCenteredText(headerFont, title, UI_WIDTH / 2f, boxY + boxH - 28f, 0.88f, titleColor);
         if (subtitle != null) {
-            drawCenteredText(subtitle, UI_WIDTH / 2f, boxY + boxH - 72f, 1.1f, Color.LIGHT_GRAY);
+            drawCenteredText(bodyFont, subtitle, UI_WIDTH / 2f, boxY + boxH - 76f, 0.92f, Color.LIGHT_GRAY);
         }
 
-        float startY = boxY + boxH - (subtitle != null ? 130f : 105f);
+        float startY = boxY + boxH - (subtitle != null ? 130f : 108f);
         float step = 48f;
         for (int i = 0; i < options.length; i++) {
             boolean selected = (i == menuIndex);
             String label = selected ? "> " + options[i] + " <" : options[i];
-            drawCenteredText(label, UI_WIDTH / 2f, startY - i * step, 1.45f, selected ? Color.GOLD : Color.WHITE);
+            drawCenteredText(menuFont, label, UI_WIDTH / 2f, startY - i * step, 0.95f, selected ? Color.GOLD : Color.WHITE);
         }
 
-        drawCenteredText("W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
-            UI_WIDTH / 2f, boxY + 28f, 1.1f, Color.GRAY);
+        drawCenteredText(bodyFont, "W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
+            UI_WIDTH / 2f, boxY + 30f, 0.88f, Color.GRAY);
         batch.end();
     }
 
-    private void drawWorldText(String text, float worldX, float worldY, float scale, Color color) {
+    private float getBarCenteredY(BitmapFont f, String text, float scale, float barY, float barH) {
+        f.getData().setScale(scale);
+        layout.setText(f, text);
+        float textY = barY + (barH + layout.height) / 2f;
+        f.getData().setScale(1f);
+        return textY;
+    }
+
+    private void drawWorldText(BitmapFont f, String text, float worldX, float worldY, float scale, Color color) {
         tmpProj.set(worldX, worldY, 0f);
         worldViewport.project(tmpProj);
         float normX = (tmpProj.x - worldViewport.getScreenX()) / Math.max(1f, worldViewport.getScreenWidth());
@@ -1068,27 +1118,30 @@ public class GameScreen extends ScreenAdapter {
             return;
         }
 
-        font.getData().setScale(scale);
-        layout.setText(font, text);
+        f.getData().setScale(scale);
+        layout.setText(f, text);
 
-        font.setColor(0f, 0f, 0f, 0.85f);
-        font.draw(batch, text, uiX - layout.width / 2f + 1.5f, uiY - 1.5f);
+        f.setColor(0f, 0f, 0f, 0.85f);
+        f.draw(batch, text, uiX - layout.width / 2f + 1.5f, uiY - 1.5f);
 
-        font.setColor(color);
-        font.draw(batch, text, uiX - layout.width / 2f, uiY);
+        f.setColor(color);
+        f.draw(batch, text, uiX - layout.width / 2f, uiY);
+        f.getData().setScale(1f);
     }
 
-    private void drawCenteredText(String text, float cx, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, cx - layout.width / 2f, y);
+    private void drawCenteredText(BitmapFont f, String text, float cx, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        layout.setText(f, text);
+        f.draw(batch, text, cx - layout.width / 2f, y);
+        f.getData().setScale(1f);
     }
 
-    private void drawLeftText(String text, float x, float y, float scale, Color color) {
-        font.getData().setScale(scale);
-        font.setColor(color);
-        font.draw(batch, text, x, y);
+    private void drawLeftText(BitmapFont f, String text, float x, float y, float scale, Color color) {
+        f.getData().setScale(scale);
+        f.setColor(color);
+        f.draw(batch, text, x, y);
+        f.getData().setScale(1f);
     }
 
     private String formatWeaponName(WeaponType type) {
@@ -1110,6 +1163,6 @@ public class GameScreen extends ScreenAdapter {
     public void dispose() {
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (batch != null) batch.dispose();
-        if (font != null) font.dispose();
+        if (ownsFallbackFont && fallbackFont != null) fallbackFont.dispose();
     }
 }
