@@ -260,7 +260,8 @@ public class Projectile extends GameObject {
 
     private void resolveWorldCollision(GameWorld world) {
         // out of bounds
-        if (x + width < -40f || x > world.getWorldWidth() + 40f || y < -80f || y > 600f) {
+        if (x + width < -40f || x > world.getWorldWidth() + 40f
+            || y < -80f || y > world.getWorldHeight() + 140f) {
             destroy();
             return;
         }
@@ -271,6 +272,10 @@ public class Projectile extends GameObject {
 
         Rectangle box = getHitbox();
         for (GameWorld.Platform p : world.getPlatforms()) {
+            if (p.oneWay && wallBehavior != WallBehavior.STICK) {
+                continue;
+            }
+
             boolean overlaps = box.x < p.x + p.width
                 && box.x + box.width > p.x
                 && box.y < p.y + p.height
@@ -370,6 +375,42 @@ public class Projectile extends GameObject {
         this.facingRight = this.vx >= 0f;
         this.elapsed = 0f;
         this.hitTargets.clear();
+        return true;
+    }
+
+    /**
+     * Perfect parry: reflects the projectile directly back at its original sender,
+     * keeping 100% of its original damage.
+     */
+    public boolean perfectParry(GameObject parrier, float speedMultiplier) {
+        if (!canBeParried()) return false;
+
+        GameObject originalSender = this.owner;
+        this.fromPlayer = !this.fromPlayer;
+        this.owner = parrier;
+        this.elapsed = 0f;
+        this.hitTargets.clear();
+        this.gravity = 0f;
+        this.acceleration = 0f;
+        this.movementStrategy = null;
+        this.wallBehavior = WallBehavior.PASS_THROUGH;
+        this.color = Color.GOLD;
+
+        float reflectedSpeed = Math.max(280f, this.speed * speedMultiplier);
+        if (originalSender != null && originalSender.isActive()) {
+            float dx = originalSender.getCenterX() - getCenterX();
+            float dy = originalSender.getCenterY() - getCenterY();
+            double rad = Math.atan2(dy, dx);
+            this.vx = (float) Math.cos(rad) * reflectedSpeed;
+            this.vy = (float) Math.sin(rad) * reflectedSpeed;
+        } else {
+            this.vx = -this.vx * speedMultiplier;
+            this.vy = -this.vy * speedMultiplier;
+        }
+
+        this.speed = (float) Math.hypot(this.vx, this.vy);
+        this.angle = (float) Math.toDegrees(Math.atan2(this.vy, this.vx));
+        this.facingRight = this.vx >= 0f;
         return true;
     }
 

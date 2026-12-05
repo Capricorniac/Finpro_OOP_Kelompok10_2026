@@ -2,12 +2,10 @@ package com.shatteringrealm.game.entities.player;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-<<<<<<< HEAD
+import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.managers.AudioManager;
-=======
 import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.weapons.Weapon;
->>>>>>> 552599974a06d9223ee6c36f9edd0af14aad0ece
 import com.shatteringrealm.game.world.GameWorld;
 
 // player entity
@@ -17,6 +15,8 @@ public class Player {
     // dimensions
     public static final float WIDTH  = 14f;
     public static final float HEIGHT = 28f;
+    public static final int DEFAULT_MAX_HP = 150;
+    private static final float POST_HIT_IFRAMES = 1.15f;
 
     // horizontal movement
     private static final float RUN_SPEED       = 160f;   // max horizontal speed
@@ -48,7 +48,15 @@ public class Player {
     // roll
     private static final float ROLL_SPEED    = 200f;
     private static final float ROLL_DURATION = 0.35f;
-    private static final float ROLL_COOLDOWN = 0.5f;
+    private static final float ROLL_COOLDOWN = 2.5f;
+
+    // survivability & hurtbox
+    private int maxHp = DEFAULT_MAX_HP;
+    private int hp = DEFAULT_MAX_HP;
+    private float postHitIFrameTimer = 0f;
+    private boolean dashGrantsIFrames = false;
+    private final Rectangle hurtboxRect = new Rectangle();
+    private final Rectangle boundsRect = new Rectangle();
 
     // state
     private float x, y;
@@ -83,6 +91,13 @@ public class Player {
 
     // movement lock
     private float movementLockTimer;
+
+    // one-way platform drop-through & jump pad launch protect
+    private GameWorld.Platform standingPlatform;
+    private GameWorld.Platform ignoredPlatform;
+    private float dropThroughTimer;
+    private boolean dropThroughRequested;
+    private float launchProtectTimer = 0f;
 
     public Player(float startX, float startY) {
         this.x = startX;
@@ -122,6 +137,22 @@ public class Player {
         if (rollCooldownTimer <= 0 && movementLockTimer <= 0f && grounded && !dashing) {
             rollRequested = true;
         }
+    }
+
+    public void requestDropThrough() {
+        if (grounded && standingPlatform != null && standingPlatform.oneWay && movementLockTimer <= 0f && !dashing) {
+            dropThroughRequested = true;
+        }
+    }
+
+    public void launchUpward(float velocity) {
+        this.vy = velocity;
+        this.grounded = false;
+        this.standingPlatform = null;
+        this.dashing = false;
+        this.rolling = false;
+        this.coyoteTimer = 0f;
+        this.launchProtectTimer = 0.35f;
     }
 
     public void attack(ProjectileManager projectileManager) {
@@ -168,7 +199,35 @@ public class Player {
         if (jumpBufferTimer > 0)   jumpBufferTimer -= dt;
         if (wallJumpLockTimer > 0) wallJumpLockTimer -= dt;
         if (movementLockTimer > 0) movementLockTimer = Math.max(0f, movementLockTimer - dt);
+        if (postHitIFrameTimer > 0) postHitIFrameTimer = Math.max(0f, postHitIFrameTimer - dt);
+        if (launchProtectTimer > 0) launchProtectTimer = Math.max(0f, launchProtectTimer - dt);
+        if (dropThroughTimer > 0) {
+            dropThroughTimer = Math.max(0f, dropThroughTimer - dt);
+            if (dropThroughTimer <= 0f) {
+                ignoredPlatform = null;
+            }
+        }
         if (weapon != null)        weapon.update(dt);
+
+        // carry player with moving platform
+        if (grounded && standingPlatform != null) {
+            x += standingPlatform.dx;
+            y += standingPlatform.dy;
+        }
+
+        // drop-through one-way platform
+        if (dropThroughRequested) {
+            dropThroughRequested = false;
+            if (grounded && standingPlatform != null && standingPlatform.oneWay) {
+                ignoredPlatform = standingPlatform;
+                dropThroughTimer = 0.24f;
+                grounded = false;
+                standingPlatform = null;
+                rolling = false;
+                y -= 2f;
+                vy = -45f;
+            }
+        }
 
         // dash
         if (dashRequested && !dashing) {
@@ -256,7 +315,7 @@ public class Player {
             }
 
             // jump cut: if player releases jump while ascending, reduce upward velocity
-            if (!jumpHeld && vy > 0) {
+            if (!jumpHeld && vy > 0 && launchProtectTimer <= 0f) {
                 vy *= JUMP_CUT_MULT;
             }
         }
@@ -296,6 +355,7 @@ public class Player {
         x += vx * dt;
 
         for (GameWorld.Platform p : world.getPlatforms()) {
+            if (p.oneWay) continue;
             if (y + HEIGHT <= p.y + 0.01f || y >= p.y + p.height - 0.01f) continue;
 
             if (vx > 0f && prevX + WIDTH <= p.x + 0.5f && x + WIDTH > p.x) {
@@ -316,14 +376,17 @@ public class Player {
             }
         }
 
-        // world bounds
-        if (x < 0) { x = 0; vx = 0; }
-        if (x + WIDTH > world.getWorldWidth()) { x = world.getWorldWidth() - WIDTH; vx = 0; }
+        // world & boss-arena bounds
+        float minPlayerX = world.getMinPlayerX();
+        float maxPlayerX = world.getMaxPlayerX() - WIDTH;
+        if (x < minPlayerX) { x = minPlayerX; vx = 0; }
+        if (x > maxPlayerX) { x = maxPlayerX; vx = 0; }
 
         // vertical sweep
         float prevY = y;
         y += vy * dt;
         grounded = false;
+        standingPlatform = null;
 
         for (GameWorld.Platform p : world.getPlatforms()) {
             if (x + WIDTH <= p.x + 0.01f || x >= p.x + p.width - 0.01f) continue;
@@ -331,11 +394,25 @@ public class Player {
             float top = p.y + p.height;
             float bottom = p.y;
 
+            if (p.oneWay) {
+                if (p == ignoredPlatform && dropThroughTimer > 0f) {
+                    continue;
+                }
+                if (vy <= 0f && prevY >= top - 1.5f && y <= top) {
+                    y = top;
+                    vy = 0f;
+                    grounded = true;
+                    standingPlatform = p;
+                }
+                continue;
+            }
+
             if (vy <= 0f) {
                 if ((prevY >= top - 0.5f && y <= top) || (y < top && y + HEIGHT > bottom)) {
                     y = top;
                     vy = 0f;
                     grounded = true;
+                    standingPlatform = p;
                 }
             } else {
                 if ((prevY + HEIGHT <= bottom + 0.5f && y + HEIGHT >= bottom) || (y < top && y + HEIGHT > bottom)) {
@@ -347,8 +424,8 @@ public class Player {
 
         // fall reset
         if (y < -90) {
-            x = 100;
-            y = world.getGroundY() + GameWorld.PLATFORM_HEIGHT + 10;
+            x = world.getSpawnX();
+            y = world.getSpawnY() + 10f;
             vx = 0;
             vy = 0;
         }
@@ -357,31 +434,39 @@ public class Player {
     // render
 
     public void render(ShapeRenderer sr) {
-        sr.begin(ShapeRenderer.ShapeType.Filled);
+        boolean blinkOff = postHitIFrameTimer > 0f && ((int) (postHitIFrameTimer * 18f) % 2 == 0);
 
-        // state color
-        if (dashing) {
-            sr.setColor(Color.CYAN);
-        } else if (rolling) {
-            sr.setColor(Color.YELLOW);
-        } else if (wallSliding) {
-            sr.setColor(Color.ORANGE);
-        } else if (!grounded) {
-            sr.setColor(Color.SKY);
-        } else {
-            sr.setColor(Color.WHITE);
-        }
+        sr.begin(ShapeRenderer.ShapeType.Filled);
 
         float drawHeight = rolling ? HEIGHT * 0.5f : HEIGHT;
         float drawY = y;
 
-        sr.rect(x, drawY, WIDTH, drawHeight);
+        if (!blinkOff) {
+            // state color
+            if (dashing) {
+                sr.setColor(Color.CYAN);
+            } else if (rolling) {
+                sr.setColor(Color.YELLOW);
+            } else if (wallSliding) {
+                sr.setColor(Color.ORANGE);
+            } else if (!grounded) {
+                sr.setColor(Color.SKY);
+            } else {
+                sr.setColor(Color.WHITE);
+            }
 
-        // facing eyes
-        sr.setColor(Color.RED);
-        float eyeX = facingRight ? x + WIDTH - 4f : x + 1f;
-        float eyeY = drawY + drawHeight - 6f;
-        sr.rect(eyeX, eyeY, 3f, 3f);
+            sr.rect(x, drawY, WIDTH, drawHeight);
+
+            // facing eyes
+            sr.setColor(Color.RED);
+            float eyeX = facingRight ? x + WIDTH - 4f : x + 1f;
+            float eyeY = drawY + drawHeight - 6f;
+            sr.rect(eyeX, eyeY, 3f, 3f);
+        }
+
+        // Core bullet-hell hurtbox indicator dot
+        sr.setColor(isInvulnerable() ? Color.GOLD : Color.CYAN);
+        sr.rect(x + WIDTH / 2f - 1.5f, drawY + drawHeight / 2f - 1.5f, 3f, 3f);
 
         sr.end();
 
@@ -391,10 +476,59 @@ public class Player {
         }
     }
 
+    // survivability & hurtbox
+
+    public Rectangle getHurtbox() {
+        if (rolling) {
+            hurtboxRect.set(x + 3f, y + 2f, 8f, 10f);
+        } else {
+            hurtboxRect.set(x + 3f, y + 6f, 8f, 16f);
+        }
+        return hurtboxRect;
+    }
+
+    public Rectangle getBounds() {
+        boundsRect.set(x, y, WIDTH, rolling ? HEIGHT * 0.5f : HEIGHT);
+        return boundsRect;
+    }
+
+    public boolean isInvulnerable() {
+        return postHitIFrameTimer > 0f || rolling || (dashGrantsIFrames && dashing);
+    }
+
+    public int takeDamage(int amount) {
+        if (amount <= 0 || hp <= 0 || isInvulnerable()) {
+            return 0;
+        }
+        hp = Math.max(0, hp - amount);
+        postHitIFrameTimer = POST_HIT_IFRAMES;
+        return amount;
+    }
+
+    public int heal(int amount) {
+        if (amount <= 0 || hp <= 0) return 0;
+        int prev = hp;
+        hp = Math.min(maxHp, hp + amount);
+        return hp - prev;
+    }
+
+    public boolean isDead() {
+        return hp <= 0;
+    }
+
     // getters
 
     public float getX() { return x + WIDTH / 2f; }
     public float getY() { return y; }
+    public float getVy() { return vy; }
+    public int getHp() { return hp; }
+    public int getMaxHp() { return maxHp; }
+    public float getHpPercent() { return maxHp > 0 ? (float) hp / maxHp : 0f; }
+    public float getRollCooldownRatio() {
+        return Math.max(0f, Math.min(1f, 1f - (rollCooldownTimer / ROLL_COOLDOWN)));
+    }
+    public boolean isDashGrantsIFrames() { return dashGrantsIFrames; }
+    public void setDashGrantsIFrames(boolean dashGrantsIFrames) { this.dashGrantsIFrames = dashGrantsIFrames; }
     public boolean isFacingRight() { return facingRight; }
     public boolean isGrounded() { return grounded; }
     public boolean isDashing() { return dashing; }
