@@ -14,6 +14,13 @@ public interface Weapon {
     boolean isAttacking();
     int getDamage();
     void attack(Player player, ProjectileManager projectileManager);
+    default void setAttackHeld(boolean held, Player player, ProjectileManager projectileManager) {}
+    default float getExtraDashIFrames() { return 0f; }
+    default void setHomingTargets(java.util.List<? extends com.shatteringrealm.game.entities.GameObject> targets) {}
+    default void setDashUpgradeUnlocked(boolean unlocked) {}
+    default boolean isDashUpgradeUnlocked() { return false; }
+    default void addBonusDamage(int amount) {}
+    default void setBonusDamage(int amount) {}
     default void onUpdateCombat(Player player, ProjectileManager projectileManager) {}
     Rectangle getMeleeHitbox(Player player);
     default void render(ShapeRenderer sr, SpriteBatch batch, Player player) {

@@ -77,7 +77,7 @@ public class AudioManager implements Disposable {
 
 
     public void playMusic(String filePath, boolean loop) {
-        if (filePath == null) return;
+        if (filePath == null || Gdx.audio == null) return;
 
         // If the same music is already playing, just verify volume & playback
         if (filePath.equals(currentMusicPath) && currentMusic != null) {
@@ -344,6 +344,9 @@ public class AudioManager implements Disposable {
         if (assetsManager != null && assetsManager.isLoaded(filePath, Music.class)) {
             return assetsManager.getMusic(filePath);
         }
+        if (Gdx.audio == null) {
+            return null;
+        }
         // Fallback: direct Gdx.audio load if not queued in AssetsManager
         try {
             return Gdx.audio.newMusic(Gdx.files.internal(filePath));
@@ -357,6 +360,9 @@ public class AudioManager implements Disposable {
         if (assetsManager != null && assetsManager.isLoaded(filePath, Sound.class)) {
             return assetsManager.getSound(filePath);
         }
+        if (Gdx.audio == null) {
+            return null;
+        }
         // Fallback: direct Gdx.audio load if not queued in AssetsManager
         try {
             return Gdx.audio.newSound(Gdx.files.internal(filePath));
@@ -369,6 +375,7 @@ public class AudioManager implements Disposable {
     // ── Preferences Persistence ────────────────────────────────────────────────
 
     public void savePreferences() {
+        if (Gdx.app == null) return;
         try {
             Preferences prefs = Gdx.app.getPreferences(PREF_NAME);
             prefs.putFloat(KEY_MASTER_VOL, masterVolume);
@@ -383,6 +390,7 @@ public class AudioManager implements Disposable {
     }
 
     public void loadPreferences() {
+        if (Gdx.app == null) return;
         try {
             Preferences prefs = Gdx.app.getPreferences(PREF_NAME);
             this.masterVolume = prefs.getFloat(KEY_MASTER_VOL, 1.0f);

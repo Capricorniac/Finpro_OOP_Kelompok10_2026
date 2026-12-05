@@ -4,11 +4,12 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.shatteringrealm.game.entities.bosses.BattleshipPart;
-import com.shatteringrealm.game.entities.bosses.BattleshipPart.TurretKind;
+import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.entities.bosses.BossPart;
+import com.shatteringrealm.game.entities.bosses.BossPart.AttackPattern;
 import com.shatteringrealm.game.entities.enemies.Enemy;
-import com.shatteringrealm.game.entities.hazards.DeckArtilleryStrike;
-import com.shatteringrealm.game.entities.hazards.ExplosiveBarrel;
+import com.shatteringrealm.game.entities.hazards.DestructibleProp;
+import com.shatteringrealm.game.entities.hazards.FallingStrikeHazard;
 import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
@@ -76,8 +77,8 @@ public class BattleshipBossWorld extends GameWorld {
         "[Placeholder] Raise ALL batteries! Let's see how you dance in a storm of iron!"
     };
 
-    private final List<BattleshipPart> turrets = new ArrayList<>();
-    private BattleshipPart commandBridge;
+    private final List<BossPart> turrets = new ArrayList<>();
+    private BossPart commandBridge;
 
     private final BattleshipLevelGenerator.GeneratedLayout layout;
     private final Random runtimeRng;
@@ -87,11 +88,13 @@ public class BattleshipBossWorld extends GameWorld {
     private float bgAnimTime = 0f;
 
     // Top Deck Mortar Rain
-    private final List<DeckArtilleryStrike> deckStrikes = new ArrayList<>();
+    private final List<FallingStrikeHazard> deckStrikes = new ArrayList<>();
     private float artilleryTimer = 2.5f;
 
     // Boss arena, cutscene & death sequence state
     private boolean bossArenaLocked = false;
+    private boolean exitPortalActive = false;
+    private final Rectangle exitPortalBounds;
     private BossPhase bossPhase = BossPhase.NOT_STARTED;
     private int monologueIndex = 0;
     private float monologueTimer = 0f;
@@ -104,7 +107,7 @@ public class BattleshipBossWorld extends GameWorld {
     private BossCyclePhase cyclePhase = BossCyclePhase.FIRING;
     private float cycleTimer = 0f;
     private int kindCursor = 0;
-    private final List<BattleshipPart> activeCycleTurrets = new ArrayList<>();
+    private final List<BossPart> activeCycleTurrets = new ArrayList<>();
 
     public BattleshipBossWorld() {
         this(Difficulty.NORMAL, new Random().nextLong());
@@ -132,6 +135,7 @@ public class BattleshipBossWorld extends GameWorld {
         this.layout = BattleshipLevelGenerator.generate(this, effDiff, seed);
         this.worldWidth = layout.worldWidth;
         this.runtimeRng = new Random(seed ^ 0x9E3779B97F4A7C15L);
+        this.exitPortalBounds = new Rectangle(layout.bossArenaMinX + 306f, DECK_TOP_Y, 36f, 54f);
     }
 
     @Override
@@ -156,7 +160,7 @@ public class BattleshipBossWorld extends GameWorld {
         if (jumpPad != null) jumpPads.add(jumpPad);
     }
 
-    public void addBarrelOrCrate(ExplosiveBarrel item) {
+    public void addBarrelOrCrate(DestructibleProp item) {
         if (item != null) combatTargets.add(item);
     }
 
@@ -167,14 +171,14 @@ public class BattleshipBossWorld extends GameWorld {
         }
     }
 
-    public void addTurret(BattleshipPart turret) {
+    public void addTurret(BossPart turret) {
         if (turret != null) {
             turrets.add(turret);
             combatTargets.add(turret);
         }
     }
 
-    public void setCommandBridge(BattleshipPart bridge) {
+    public void setCommandBridge(BossPart bridge) {
         if (bridge != null) {
             this.commandBridge = bridge;
             combatTargets.add(bridge);
@@ -225,9 +229,9 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     public void updateTopDeckArtillery(float dt, Player player, Difficulty difficulty) {
-        Iterator<DeckArtilleryStrike> it = deckStrikes.iterator();
+        Iterator<FallingStrikeHazard> it = deckStrikes.iterator();
         while (it.hasNext()) {
-            DeckArtilleryStrike strike = it.next();
+            FallingStrikeHazard strike = it.next();
             strike.update(dt);
             if (strike.isFinished()) {
                 it.remove();
@@ -245,7 +249,7 @@ public class BattleshipBossWorld extends GameWorld {
             float offset = (runtimeRng.nextFloat() * 2f - 1f) * 38f;
             float strikeX = Math.max(layout.topDeckStartX + 80f,
                 Math.min(layout.bossArenaMinX - 80f, player.getX() + offset));
-            deckStrikes.add(new DeckArtilleryStrike(strikeX, DECK_TOP_Y));
+            deckStrikes.add(new FallingStrikeHazard(strikeX, DECK_TOP_Y));
 
             artilleryTimer = switch (difficulty) {
                 case EASY -> 5.2f;
@@ -255,7 +259,7 @@ public class BattleshipBossWorld extends GameWorld {
         }
     }
 
-    public List<DeckArtilleryStrike> getDeckStrikes() {
+    public List<FallingStrikeHazard> getDeckStrikes() {
         return deckStrikes;
     }
 
@@ -274,9 +278,9 @@ public class BattleshipBossWorld extends GameWorld {
             monologueIndex = 0;
             monologueTimer = 0f;
             deckStrikes.clear();
-            for (BattleshipPart t : turrets) {
+            for (BossPart t : turrets) {
                 t.setRiseProgress(0f);
-                t.setTurretState(BattleshipPart.TurretState.INACTIVE);
+                t.setPartState(BossPart.PartState.INACTIVE);
             }
             return;
         }
@@ -291,11 +295,11 @@ public class BattleshipBossWorld extends GameWorld {
             case CUTSCENE_TURRETS_RISING -> {
                 riseTimer += dt;
                 float progress = Math.min(1f, riseTimer / TURRET_RISE_DURATION);
-                for (BattleshipPart t : turrets) {
+                for (BossPart t : turrets) {
                     t.setRiseProgress(progress);
                 }
                 if (riseTimer >= TURRET_RISE_DURATION) {
-                    for (BattleshipPart t : turrets) {
+                    for (BossPart t : turrets) {
                         t.setRiseProgress(1f);
                     }
                     bossPhase = BossPhase.PHASE_1_TURRETS;
@@ -319,7 +323,7 @@ public class BattleshipBossWorld extends GameWorld {
             case PHASE_2_BRIDGE -> {
                 if (commandBridge != null && commandBridge.isActive()) {
                     commandBridge.setInvulnerable(false);
-                    commandBridge.updateBridgePhaseAttack(dt, player, pm, difficulty);
+                    commandBridge.updateCorePhaseAttack(dt, player, pm, difficulty);
                 } else {
                     bossPhase = BossPhase.BRIDGE_DESTROYING;
                     destroyTimer = 0f;
@@ -331,6 +335,7 @@ public class BattleshipBossWorld extends GameWorld {
                 destroyTimer += dt;
                 if (destroyTimer >= BRIDGE_DESTROY_DURATION) {
                     bossPhase = BossPhase.DEFEATED;
+                    exitPortalActive = true;
                 }
             }
             default -> {}
@@ -370,7 +375,7 @@ public class BattleshipBossWorld extends GameWorld {
 
     private void updateTurretCycle(float dt, Player player, ProjectileManager pm, Difficulty difficulty) {
         boolean anyActiveAlive = false;
-        for (BattleshipPart t : activeCycleTurrets) {
+        for (BossPart t : activeCycleTurrets) {
             if (t.isActive() && t.isAlive()) {
                 anyActiveAlive = true;
                 break;
@@ -390,7 +395,7 @@ public class BattleshipBossWorld extends GameWorld {
         cycleTimer -= dt;
 
         if (cyclePhase == BossCyclePhase.FIRING) {
-            for (BattleshipPart t : activeCycleTurrets) {
+            for (BossPart t : activeCycleTurrets) {
                 if (t.isActive()) {
                     t.updateTurretAttack(dt, player, pm, fireRateMult);
                 }
@@ -402,9 +407,9 @@ public class BattleshipBossWorld extends GameWorld {
                     case NORMAL -> 2.8f;
                     case HARD -> 2.2f;
                 };
-                for (BattleshipPart t : activeCycleTurrets) {
+                for (BossPart t : activeCycleTurrets) {
                     if (t.isActive()) {
-                        t.setTurretState(BattleshipPart.TurretState.VULNERABLE);
+                        t.setPartState(BossPart.PartState.VULNERABLE);
                     }
                 }
             }
@@ -417,32 +422,29 @@ public class BattleshipBossWorld extends GameWorld {
 
     private void startNextTurretCycle(Difficulty difficulty) {
         activeCycleTurrets.clear();
-        for (BattleshipPart t : turrets) {
-            t.setTurretState(BattleshipPart.TurretState.INACTIVE);
-        }
-
-        Set<TurretKind> aliveKindSet = new LinkedHashSet<>();
-        for (BattleshipPart t : turrets) {
+        List<BossPart> alive = new ArrayList<>();
+        for (BossPart t : turrets) {
+            t.setPartState(BossPart.PartState.INACTIVE);
             if (t.isActive() && t.isAlive()) {
-                aliveKindSet.add(t.getKind());
+                alive.add(t);
             }
         }
-        if (aliveKindSet.isEmpty()) return;
+        if (alive.isEmpty()) return;
 
-        List<TurretKind> aliveKinds = new ArrayList<>(aliveKindSet);
-        int kindsPerCycle = (difficulty == Difficulty.EASY) ? 1 : Math.min(2, aliveKinds.size());
-        Set<TurretKind> chosenKinds = new LinkedHashSet<>();
-        for (int i = 0; i < kindsPerCycle; i++) {
-            int idx = (kindCursor + i) % aliveKinds.size();
-            chosenKinds.add(aliveKinds.get(idx));
-        }
-        kindCursor = (kindCursor + kindsPerCycle) % aliveKinds.size();
+        int desiredCount = switch (difficulty) {
+            case EASY -> 1;
+            case HARD -> 3;
+            default -> 2;
+        };
+        int maxNonAdjacent = Math.max(1, alive.size() / 2);
+        int count = Math.min(desiredCount, maxNonAdjacent);
+        int startIdx = runtimeRng.nextInt(alive.size());
 
-        for (BattleshipPart t : turrets) {
-            if (t.isActive() && t.isAlive() && chosenKinds.contains(t.getKind())) {
-                t.setTurretState(BattleshipPart.TurretState.FIRING);
-                activeCycleTurrets.add(t);
-            }
+        // activate every other alive turret starting from a random index
+        for (int i = 0; i < count; i++) {
+            BossPart chosen = alive.get((startIdx + i * 2) % alive.size());
+            chosen.setPartState(BossPart.PartState.FIRING);
+            activeCycleTurrets.add(chosen);
         }
 
         cyclePhase = BossCyclePhase.FIRING;
@@ -453,6 +455,10 @@ public class BattleshipBossWorld extends GameWorld {
         };
     }
 
+    public List<BossPart> getActiveCycleTurrets() {
+        return activeCycleTurrets;
+    }
+
     @Override
     protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         super.renderWorldDetails(sr);
@@ -460,29 +466,63 @@ public class BattleshipBossWorld extends GameWorld {
         float portalProg = getBridgeEscapePortalProgress();
         if (portalProg > 0f && commandBridge != null) {
             AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
-            if (portalAnim != null) {
-                TextureRegion frame = portalAnim.getProgressAndLoopFrame(portalProg, bgAnimTime, 9);
-                if (frame != null) {
-                    float cx = commandBridge.getCenterX();
-                    float cy = commandBridge.getCenterY();
-                    float size = 64f;
-                    batch.begin();
-                    batch.draw(frame, cx - size / 2f, cy - size / 2f, size, size);
-                    batch.end();
-                    return;
-                }
+            TextureRegion frame = (portalAnim != null)
+                ? portalAnim.getProgressAndLoopFrame(portalProg, bgAnimTime, 9)
+                : null;
+            if (frame != null) {
+                float cx = commandBridge.getCenterX();
+                float cy = commandBridge.getCenterY();
+                float size = 64f;
+                batch.begin();
+                batch.draw(frame, cx - size / 2f, cy - size / 2f, size, size);
+                batch.end();
+            } else {
+                sr.begin(ShapeRenderer.ShapeType.Filled);
+                float cx = commandBridge.getCenterX();
+                float cy = commandBridge.getCenterY();
+                float rw = 34f * portalProg;
+                float rh = 54f * portalProg;
+                sr.setColor(0.55f, 0.18f, 0.90f, 1f);
+                sr.rect(cx - rw / 2f, cy - rh / 2f, rw, rh);
+                sr.setColor(0.92f, 0.72f, 1f, 1f);
+                sr.rect(cx - rw * 0.25f, cy - rh * 0.25f, rw * 0.5f, rh * 0.5f);
+                sr.end();
             }
+        }
+        if (exitPortalActive) {
+            AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
+            TextureRegion frame = (portalAnim != null)
+                ? portalAnim.getOpeningAndLoopFrame(bgAnimTime, 9)
+                : null;
+            if (frame != null) {
+                float drawW = 64f;
+                float drawH = 64f;
+                float drawX = exitPortalBounds.x + (exitPortalBounds.width - drawW) * 0.5f;
+                float drawY = exitPortalBounds.y - 1f;
+                batch.begin();
+                batch.draw(frame, drawX, drawY, drawW, drawH);
+                batch.end();
+            } else {
+                float pulse = 0.78f + 0.22f * (float) Math.sin(bgAnimTime * 5f);
+                sr.begin(ShapeRenderer.ShapeType.Filled);
+                sr.setColor(0.45f * pulse, 0.15f, 0.85f * pulse, 1f);
+                sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
+                sr.setColor(0.85f, 0.65f, 1f, 1f);
+                sr.rect(exitPortalBounds.x + 8f, exitPortalBounds.y + 8f,
+                    exitPortalBounds.width - 16f, exitPortalBounds.height - 16f);
+                sr.end();
+            }
+        }
+    }
 
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            float cx = commandBridge.getCenterX();
-            float cy = commandBridge.getCenterY();
-            float rw = 34f * portalProg;
-            float rh = 54f * portalProg;
-            sr.setColor(0.55f, 0.18f, 0.90f, 1f);
-            sr.rect(cx - rw / 2f, cy - rh / 2f, rw, rh);
-            sr.setColor(0.92f, 0.72f, 1f, 1f);
-            sr.rect(cx - rw * 0.25f, cy - rh * 0.25f, rw * 0.5f, rh * 0.5f);
-            sr.end();
+    @Override
+    public void renderSprites(SpriteBatch batch) {
+        super.renderSprites(batch);
+        if (batch == null) return;
+        for (FallingStrikeHazard strike : deckStrikes) {
+            if (strike.hasSprite()) {
+                strike.renderSprite(batch);
+            }
         }
     }
 
@@ -494,12 +534,12 @@ public class BattleshipBossWorld extends GameWorld {
     @Override
     public void renderTelegraphs(ShapeRenderer sr) {
         super.renderTelegraphs(sr);
-        for (BattleshipPart turret : turrets) {
+        for (BossPart turret : turrets) {
             if (turret.isActive()) {
                 turret.renderTelegraphs(sr);
             }
         }
-        for (DeckArtilleryStrike strike : deckStrikes) {
+        for (FallingStrikeHazard strike : deckStrikes) {
             strike.renderDebug(sr);
         }
     }
@@ -587,6 +627,7 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     public boolean isBossArenaLocked() { return bossArenaLocked; }
+    public float getBossArenaMinX() { return layout.bossArenaMinX; }
     public float getBossCamX() { return layout.bossCamX; }
     public float getBossCamY() { return layout.bossCamY; }
     public float getBossZoom() { return layout.bossZoom; }
@@ -606,7 +647,7 @@ public class BattleshipBossWorld extends GameWorld {
         return (bossPhase == BossPhase.CUTSCENE_TURRETS_RISING) ? "BWAAAAHAHAHA!! HAHAHAHA!!" : null;
     }
     public boolean isVulnerablePhase() { return cyclePhase == BossCyclePhase.VULNERABLE_DELAY; }
-    public List<BattleshipPart> getTurrets() { return turrets; }
+    public List<BossPart> getTurrets() { return turrets; }
     public long getRunSeed() { return layout.seed; }
 
     public String getSeedLabel() {
@@ -615,7 +656,7 @@ public class BattleshipBossWorld extends GameWorld {
 
     public int getRemainingTurretCount() {
         int alive = 0;
-        for (BattleshipPart turret : turrets) {
+        for (BossPart turret : turrets) {
             if (turret.isActive() && turret.isAlive()) {
                 alive++;
             }
@@ -624,8 +665,13 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     public int getTotalTurretCount() { return turrets.size(); }
-    public BattleshipPart getCommandBridge() { return commandBridge; }
+    public BossPart getCommandBridge() { return commandBridge; }
     public boolean isBossDefeated() { return bossPhase == BossPhase.DEFEATED; }
+    public boolean isExitPortalActive() { return exitPortalActive; }
+    public Rectangle getExitPortalBounds() { return exitPortalBounds; }
+    public boolean isNearExitPortal(Player player) {
+        return exitPortalActive && player != null && player.getBounds().overlaps(exitPortalBounds);
+    }
 
     @Override
     public String getZoneName(float playerX, float playerY) {

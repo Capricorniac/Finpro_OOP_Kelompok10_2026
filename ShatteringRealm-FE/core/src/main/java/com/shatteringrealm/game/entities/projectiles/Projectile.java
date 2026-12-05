@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.GameObject;
+import com.shatteringrealm.game.patterns.projectile.HomingMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.ProjectileMovementStrategy;
 import com.shatteringrealm.game.world.GameWorld;
 
@@ -33,6 +34,8 @@ public class Projectile extends GameObject {
     private int damage;
     private int pierceCount;    // 0 = single hit, >0 = extra hits, -1 = infinite
     private boolean parryable;
+    private boolean destructible;
+    private boolean reflected;
     private ProjectileEffect effect;
     private WallBehavior wallBehavior;
 
@@ -198,6 +201,8 @@ public class Projectile extends GameObject {
         this.currentAnimation = null;
 
         this.hitTargets.clear();
+        this.destructible = false;
+        this.reflected = false;
         this.stateTime = 0f;
         this.active = true;
     }
@@ -272,7 +277,7 @@ public class Projectile extends GameObject {
 
         Rectangle box = getHitbox();
         for (GameWorld.Platform p : world.getPlatforms()) {
-            if (p.oneWay && wallBehavior != WallBehavior.STICK) {
+            if (p.oneWay) {
                 continue;
             }
 
@@ -283,7 +288,7 @@ public class Projectile extends GameObject {
 
             if (!overlaps) continue;
 
-            boolean isTallWall = p.height > GameWorld.PLATFORM_HEIGHT + 1f;
+            boolean isTallWall = p.height > 20f;
 
             switch (wallBehavior) {
                 case DESTROY -> {
@@ -366,6 +371,10 @@ public class Projectile extends GameObject {
     public boolean parry(GameObject parrier, float speedMultiplier) {
         if (!canBeParried()) return false;
 
+        if (!this.reflected) {
+            this.damage *= 2;
+        }
+        this.reflected = true;
         this.fromPlayer = !this.fromPlayer;
         this.owner = parrier;
         this.vx = -this.vx * speedMultiplier;
@@ -378,23 +387,33 @@ public class Projectile extends GameObject {
         return true;
     }
 
-    /**
-     * Perfect parry: reflects the projectile directly back at its original sender,
-     * keeping 100% of its original damage.
-     */
+    // perfect parry: reflects projectile back at its sender for 2x damage
     public boolean perfectParry(GameObject parrier, float speedMultiplier) {
         if (!canBeParried()) return false;
+        return reflectAtSender(parrier, speedMultiplier, Color.GOLD);
+    }
 
+    // force deflect any active projectile (ignores parryable)
+    public boolean forceDeflect(GameObject deflector, float speedMultiplier) {
+        if (!active || stuck) return false;
+        return reflectAtSender(deflector, speedMultiplier, Color.ORANGE);
+    }
+
+    // shared reflection helper toward original sender
+    private boolean reflectAtSender(GameObject reflector, float speedMultiplier, Color reflectColor) {
         GameObject originalSender = this.owner;
+        if (!this.reflected) {
+            this.damage *= 2;
+        }
+        this.reflected = true;
         this.fromPlayer = !this.fromPlayer;
-        this.owner = parrier;
+        this.owner = reflector;
         this.elapsed = 0f;
         this.hitTargets.clear();
         this.gravity = 0f;
         this.acceleration = 0f;
-        this.movementStrategy = null;
         this.wallBehavior = WallBehavior.PASS_THROUGH;
-        this.color = Color.GOLD;
+        this.color = reflectColor;
 
         float reflectedSpeed = Math.max(280f, this.speed * speedMultiplier);
         if (originalSender != null && originalSender.isActive()) {
@@ -403,7 +422,9 @@ public class Projectile extends GameObject {
             double rad = Math.atan2(dy, dx);
             this.vx = (float) Math.cos(rad) * reflectedSpeed;
             this.vy = (float) Math.sin(rad) * reflectedSpeed;
+            this.movementStrategy = new HomingMovementStrategy(originalSender, 540f, 4.0f, reflectedSpeed);
         } else {
+            this.movementStrategy = null;
             this.vx = -this.vx * speedMultiplier;
             this.vy = -this.vy * speedMultiplier;
         }
@@ -523,6 +544,9 @@ public class Projectile extends GameObject {
 
     public boolean isParryable() { return parryable; }
     public void setParryable(boolean parryable) { this.parryable = parryable; }
+    public boolean isDestructible() { return destructible; }
+    public void setDestructible(boolean destructible) { this.destructible = destructible; }
+    public boolean isReflected() { return reflected; }
 
     public ProjectileEffect getEffect() { return effect; }
     public void setEffect(ProjectileEffect effect) { this.effect = (effect != null) ? effect : ProjectileEffect.NONE; }

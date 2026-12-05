@@ -180,6 +180,26 @@ public class GameWorld {
         renderWorldDetails(sr);
     }
 
+    // sprite render pass for entities that have loaded sprites
+    public void renderSprites(SpriteBatch batch) {
+        if (batch == null) return;
+        for (TimedHazard hazard : hazards) {
+            if (hazard.hasSprite()) {
+                hazard.renderSprite(batch);
+            }
+        }
+        for (JumpPad pad : jumpPads) {
+            if (pad.hasSprite()) {
+                pad.renderSprite(batch);
+            }
+        }
+        for (CombatTarget target : combatTargets) {
+            if (target.isActive() && target.hasSprite()) {
+                target.renderSprite(batch);
+            }
+        }
+    }
+
     protected void renderWorldDetails(ShapeRenderer sr) {
         if (!hazards.isEmpty() || !jumpPads.isEmpty() || !healthOrbs.isEmpty() || !combatTargets.isEmpty()) {
             sr.begin(ShapeRenderer.ShapeType.Filled);
