@@ -1,10 +1,15 @@
 package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.TrainingDummy;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AnimatedGif;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.weapons.WeaponType;
 import com.shatteringrealm.game.world.GameWorld;
 import java.util.ArrayList;
@@ -138,6 +143,58 @@ public class TrainingRoomWorld extends GameWorld {
     }
 
     @Override
+    protected boolean useStoneTilePlatforms() {
+        return true;
+    }
+
+    @Override
+    public void renderBackground(ShapeRenderer sr, SpriteBatch batch, float camX, float camY, float viewW, float viewH) {
+        Texture stoneTex = (batch != null) ? AssetsManager.getInstance().getStoneTileTexture() : null;
+        if (stoneTex != null) {
+            float tileSize = 32f;
+            batch.begin();
+            // Deep stone back wall
+            batch.setColor(0.16f, 0.17f, 0.24f, 1f);
+            batch.draw(
+                stoneTex,
+                0f, PLATFORM_HEIGHT,
+                worldWidth, worldHeight - PLATFORM_HEIGHT,
+                0f, (worldHeight - PLATFORM_HEIGHT) / tileSize,
+                worldWidth / tileSize, 0f
+            );
+
+            // Recessed stone chamber panels
+            batch.setColor(0.24f, 0.26f, 0.34f, 1f);
+            for (float bx = 0f; bx < worldWidth; bx += 160f) {
+                float px = bx + 20f;
+                float py = PLATFORM_HEIGHT + 18f;
+                float pw = 120f;
+                float ph = 204f;
+                batch.draw(
+                    stoneTex,
+                    px, py, pw, ph,
+                    px / tileSize, (py + ph) / tileSize,
+                    (px + pw) / tileSize, py / tileSize
+                );
+            }
+            batch.setColor(Color.WHITE);
+            batch.end();
+
+            sr.begin(ShapeRenderer.ShapeType.Line);
+            sr.setColor(0.20f, 0.22f, 0.30f, 1f);
+            for (float bx = 0f; bx < worldWidth; bx += 160f) {
+                sr.rect(bx + 20f, PLATFORM_HEIGHT + 18f, 120f, 204f);
+            }
+            sr.setColor(0.28f, 0.30f, 0.42f, 1f);
+            sr.line(460f, PLATFORM_HEIGHT, 460f, worldHeight);
+            sr.line(880f, PLATFORM_HEIGHT, 880f, worldHeight);
+            sr.end();
+        } else {
+            renderBackground(sr, camX, camY, viewW, viewH);
+        }
+    }
+
+    @Override
     public void renderBackground(ShapeRenderer sr, float camX, float camY, float viewW, float viewH) {
         sr.begin(ShapeRenderer.ShapeType.Filled);
         // Subtle stone chamber panels
@@ -157,44 +214,110 @@ public class TrainingRoomWorld extends GameWorld {
     }
 
     @Override
-    protected void renderWorldDetails(ShapeRenderer sr) {
+    protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
+        AssetsManager assets = AssetsManager.getInstance();
+        AnimatedGif portalAnim = (batch != null) ? assets.getPortalAnimation() : null;
+
         sr.begin(ShapeRenderer.ShapeType.Filled);
 
-        // Render Portal (glowing purple doorway)
-        float pulse = 0.78f + 0.22f * (float) Math.sin(animTimer * 4.5f);
-        sr.setColor(0.28f, 0.12f, 0.42f, 1f);
-        sr.rect(portal.x - 4f, portal.y, portal.width + 8f, portal.height + 4f);
+        // Fallback procedural portal when GIF isn't decoded
+        if (portalAnim == null) {
+            float pulse = 0.78f + 0.22f * (float) Math.sin(animTimer * 4.5f);
+            sr.setColor(0.28f, 0.12f, 0.42f, 1f);
+            sr.rect(portal.x - 4f, portal.y, portal.width + 8f, portal.height + 4f);
 
-        sr.setColor(0.55f * pulse, 0.18f, 0.85f * pulse, 1f);
-        sr.rect(portal.x, portal.y, portal.width, portal.height);
+            sr.setColor(0.55f * pulse, 0.18f, 0.85f * pulse, 1f);
+            sr.rect(portal.x, portal.y, portal.width, portal.height);
 
-        sr.setColor(0.82f * pulse, 0.48f, 1f, 1f);
-        sr.rect(portal.x + 8f, portal.y + 6f, portal.width - 16f, portal.height - 14f);
+            sr.setColor(0.82f * pulse, 0.48f, 1f, 1f);
+            sr.rect(portal.x + 8f, portal.y + 6f, portal.width - 16f, portal.height - 14f);
 
-        sr.setColor(0.95f, 0.82f, 1f, 1f);
-        sr.rect(portal.x + 16f, portal.y + 14f, portal.width - 32f, portal.height - 30f);
+            sr.setColor(0.95f, 0.82f, 1f, 1f);
+            sr.rect(portal.x + 16f, portal.y + 14f, portal.width - 32f, portal.height - 30f);
+        }
 
-        // Render Weapon Pedestal Stands + Weapon Silhouette Icons
+        // Render Weapon Pedestal Stands + fallback vector icon (for Dual Blades or missing textures)
         for (WeaponPedestal ped : pedestals) {
             float cx = ped.getCenterX();
             float topY = ped.getTopY();
             float bob = (float) Math.sin(animTimer * 3f + cx * 0.05f) * 2.5f;
 
-            // Pedestal plinth
             sr.setColor(0.28f, 0.30f, 0.36f, 1f);
             sr.rect(cx - 14f, topY, 28f, 6f);
             sr.setColor(ped.accentColor);
             sr.rect(cx - 12f, topY + 5f, 24f, 2f);
 
-            // Weapon visual icon
-            float iconY = topY + 12f + bob;
-            renderWeaponIcon(sr, ped.weaponType, cx, iconY, ped.accentColor);
+            TextureRegion tex = (batch != null) ? assets.getWeaponRegion(ped.weaponType) : null;
+            if (tex == null) {
+                float iconY = topY + 12f + bob;
+                renderWeaponIcon(sr, ped.weaponType, cx, iconY, ped.accentColor);
+            }
         }
 
         sr.end();
 
+        // Textured pass: Animated portal.gif + War Axe / Bow cutouts on pedestals
+        if (batch != null) {
+            boolean anyTextured = (portalAnim != null);
+            if (!anyTextured) {
+                for (WeaponPedestal ped : pedestals) {
+                    if (assets.getWeaponRegion(ped.weaponType) != null) {
+                        anyTextured = true;
+                        break;
+                    }
+                }
+            }
+
+            if (anyTextured) {
+                batch.begin();
+                if (portalAnim != null) {
+                    TextureRegion portalFrame = portalAnim.getOpeningAndLoopFrame(animTimer, 9);
+                    if (portalFrame != null) {
+                        float drawW = 64f;
+                        float drawH = 64f;
+                        batch.draw(portalFrame, portal.getCenterX() - drawW / 2f, portal.y - 1f, drawW, drawH);
+                    }
+                }
+
+                for (WeaponPedestal ped : pedestals) {
+                    TextureRegion tex = assets.getWeaponRegion(ped.weaponType);
+                    if (tex == null) continue;
+
+                    float cx = ped.getCenterX();
+                    float topY = ped.getTopY();
+                    float bob = (float) Math.sin(animTimer * 3f + cx * 0.05f) * 2.5f;
+                    float iconY = topY + 10f + bob;
+
+                    if (ped.weaponType == WeaponType.WAR_AXE) {
+                        float iconH = 24f;
+                        float aspect = (float) tex.getRegionWidth() / Math.max(1f, tex.getRegionHeight());
+                        float iconW = iconH * aspect;
+                        batch.draw(tex, cx - iconW / 2f, iconY, iconW, iconH);
+                    } else if (ped.weaponType == WeaponType.BOW) {
+                        float iconH = 22f;
+                        float aspect = (float) tex.getRegionWidth() / Math.max(1f, tex.getRegionHeight());
+                        float iconW = Math.max(12f, iconH * aspect);
+                        // Flip horizontally so the bow faces right on its pedestal
+                        batch.draw(
+                            tex,
+                            cx - iconW / 2f, iconY,
+                            iconW / 2f, iconH / 2f,
+                            iconW, iconH,
+                            -1f, 1f, 0f
+                        );
+                    }
+                }
+                batch.end();
+            }
+        }
+
         // Render Training Dummies & HP bars
         super.renderWorldDetails(sr);
+    }
+
+    @Override
+    protected void renderWorldDetails(ShapeRenderer sr) {
+        renderWorldDetails(sr, null);
     }
 
     private void renderWeaponIcon(ShapeRenderer sr, WeaponType type, float cx, float y, Color color) {

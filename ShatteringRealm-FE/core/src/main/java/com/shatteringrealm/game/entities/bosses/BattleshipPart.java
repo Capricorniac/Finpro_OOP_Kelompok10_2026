@@ -7,6 +7,8 @@ import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.ProjectileManager;
 
@@ -122,6 +124,9 @@ public class BattleshipPart extends CombatTarget {
                             false, this, null
                         );
                     }
+                    AudioManager.getInstance().playSoundThrottled(
+                        AssetsManager.SFX_ENEMY_SHOOT, 0.72f, 0.08f, 1.15f, 1.26f
+                    );
                     shotTimer = 1.55f / fireRateMult;
                 }
                 return;
@@ -149,6 +154,9 @@ public class BattleshipPart extends CombatTarget {
                         false, this, null
                     );
                 }
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.42f, 0.11f, 0.95f, 1.12f
+                );
                 shotTimer = 0.72f / fireRateMult;
             }
             case SPIRAL_RING -> {
@@ -164,6 +172,9 @@ public class BattleshipPart extends CombatTarget {
                     );
                 }
                 spiralAngle = (spiralAngle + 18f) % 360f;
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.46f, 0.12f, 1.02f, 1.16f
+                );
                 shotTimer = 0.88f / fireRateMult;
             }
             case ARTILLERY_MORTAR -> {
@@ -178,6 +189,9 @@ public class BattleshipPart extends CombatTarget {
                         false, this, null
                     );
                 }
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.65f, 0.10f, 0.72f, 0.84f
+                );
                 shotTimer = 1.25f / fireRateMult;
             }
             case FLAK_WAVE -> {
@@ -191,6 +205,9 @@ public class BattleshipPart extends CombatTarget {
                         false, this, null
                     );
                 }
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.50f, 0.10f, 0.88f, 1.02f
+                );
                 shotTimer = 0.84f / fireRateMult;
             }
             default -> shotTimer = 1.0f;
@@ -249,6 +266,9 @@ public class BattleshipPart extends CombatTarget {
                     );
                 }
                 spiralAngle = (spiralAngle + 19f) % 360f;
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.56f, 0.12f, 0.80f, 1.05f
+                );
                 shotTimer = 0.52f / rateMult;
             }
         } else if (bridgePatternIndex == 1) {
@@ -270,6 +290,9 @@ public class BattleshipPart extends CombatTarget {
                     24, 0, true, 1, 2.8f,
                     WallBehavior.PASS_THROUGH, ProjectileEffect.NONE, ProjectileType.BULLET,
                     false, this, null
+                );
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.56f, 0.12f, 0.80f, 1.05f
                 );
                 shotTimer = 0.92f / rateMult;
             }
@@ -294,6 +317,9 @@ public class BattleshipPart extends CombatTarget {
                         false, this, null
                     );
                 }
+                AudioManager.getInstance().playSoundThrottled(
+                    AssetsManager.SFX_ENEMY_SHOOT, 0.56f, 0.12f, 0.80f, 1.05f
+                );
                 shotTimer = 1.15f / rateMult;
             }
         }
