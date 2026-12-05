@@ -35,6 +35,7 @@ public class BattleshipBossWorld extends GameWorld {
 
     public static final float DECK_Y = 428f;
     public static final float DECK_TOP_Y = 442f;
+    public static final float BRIDGE_PEDESTAL_TOP_Y = DECK_TOP_Y + 62f;
     private static final float TURRET_RISE_DURATION = 2.8f;
     private static final float MONOLOGUE_LINE_DURATION = 4.0f;
     private static final float BRIDGE_DESTROY_DURATION = 1.9f;
@@ -135,7 +136,7 @@ public class BattleshipBossWorld extends GameWorld {
         this.layout = BattleshipLevelGenerator.generate(this, effDiff, seed);
         this.worldWidth = layout.worldWidth;
         this.runtimeRng = new Random(seed ^ 0x9E3779B97F4A7C15L);
-        this.exitPortalBounds = new Rectangle(layout.bossArenaMinX + 306f, DECK_TOP_Y, 36f, 54f);
+        this.exitPortalBounds = new Rectangle(layout.bossArenaMinX + 306f, BRIDGE_PEDESTAL_TOP_Y, 36f, 54f);
     }
 
     @Override
