@@ -34,6 +34,7 @@ public class Projectile extends GameObject {
     private int damage;
     private int pierceCount;    // 0 = single hit, >0 = extra hits, -1 = infinite
     private boolean parryable;
+    private boolean destructible;
     private boolean reflected;
     private ProjectileEffect effect;
     private WallBehavior wallBehavior;
@@ -200,6 +201,7 @@ public class Projectile extends GameObject {
         this.currentAnimation = null;
 
         this.hitTargets.clear();
+        this.destructible = false;
         this.reflected = false;
         this.stateTime = 0f;
         this.active = true;
@@ -275,7 +277,7 @@ public class Projectile extends GameObject {
 
         Rectangle box = getHitbox();
         for (GameWorld.Platform p : world.getPlatforms()) {
-            if (p.oneWay && wallBehavior != WallBehavior.STICK) {
+            if (p.oneWay) {
                 continue;
             }
 
@@ -286,7 +288,7 @@ public class Projectile extends GameObject {
 
             if (!overlaps) continue;
 
-            boolean isTallWall = p.height > GameWorld.PLATFORM_HEIGHT + 1f;
+            boolean isTallWall = p.height > 20f;
 
             switch (wallBehavior) {
                 case DESTROY -> {
@@ -369,6 +371,9 @@ public class Projectile extends GameObject {
     public boolean parry(GameObject parrier, float speedMultiplier) {
         if (!canBeParried()) return false;
 
+        if (!this.reflected) {
+            this.damage *= 2;
+        }
         this.reflected = true;
         this.fromPlayer = !this.fromPlayer;
         this.owner = parrier;
@@ -382,10 +387,7 @@ public class Projectile extends GameObject {
         return true;
     }
 
-    /**
-     * Perfect parry: reflects the projectile directly back at its original sender,
-     * keeping 100% of its original damage.
-     */
+    // perfect parry: reflects projectile back at its sender for 2x damage
     public boolean perfectParry(GameObject parrier, float speedMultiplier) {
         if (!canBeParried()) return false;
         return reflectAtSender(parrier, speedMultiplier, Color.GOLD);
@@ -400,6 +402,9 @@ public class Projectile extends GameObject {
     // shared reflection helper toward original sender
     private boolean reflectAtSender(GameObject reflector, float speedMultiplier, Color reflectColor) {
         GameObject originalSender = this.owner;
+        if (!this.reflected) {
+            this.damage *= 2;
+        }
         this.reflected = true;
         this.fromPlayer = !this.fromPlayer;
         this.owner = reflector;
@@ -539,6 +544,8 @@ public class Projectile extends GameObject {
 
     public boolean isParryable() { return parryable; }
     public void setParryable(boolean parryable) { this.parryable = parryable; }
+    public boolean isDestructible() { return destructible; }
+    public void setDestructible(boolean destructible) { this.destructible = destructible; }
     public boolean isReflected() { return reflected; }
 
     public ProjectileEffect getEffect() { return effect; }

@@ -14,10 +14,11 @@ import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
 import com.shatteringrealm.game.world.levels.BattleshipBossWorld;
 
-// land battleship boss level state
+// land battleship boss level state (level 2)
 public class BattleshipBossState implements LevelState {
     private final Difficulty initialDifficulty;
     private BattleshipBossWorld bossWorld;
+    private boolean upgradeOffered = false;
 
     public BattleshipBossState() {
         this(GameSettings.getInstance().getDifficulty());
@@ -36,6 +37,11 @@ public class BattleshipBossState implements LevelState {
     @Override
     public GameWorld getWorld() {
         return bossWorld;
+    }
+
+    @Override
+    public float[] getBossWarpPoint() {
+        return bossWorld != null ? new float[] { bossWorld.getBossArenaMinX() + 44f, BattleshipBossWorld.DECK_TOP_Y } : null;
     }
 
     @Override
@@ -72,6 +78,14 @@ public class BattleshipBossState implements LevelState {
     }
 
     @Override
+    public void onInteract(LevelContext ctx) {
+        if (bossWorld == null || ctx == null) return;
+        if (bossWorld.isExitPortalActive() && bossWorld.isNearExitPortal(ctx.getPlayer())) {
+            ctx.transitionToNextLevel(new PlagueStreetState(GameSettings.getInstance().getDifficulty()));
+        }
+    }
+
+    @Override
     public void updateAfterCombat(LevelContext ctx, float dt) {
         if (bossWorld == null) return;
         Difficulty difficulty = GameSettings.getInstance().getDifficulty();
@@ -89,6 +103,14 @@ public class BattleshipBossState implements LevelState {
         if (blastPt != null) {
             ctx.spawnBlast(blastPt[0], blastPt[1], 42f);
             ctx.triggerScreenShake(0.24f, 4.8f);
+        }
+
+        if (bossWorld.isBossDefeated() && !upgradeOffered) {
+            upgradeOffered = true;
+            ctx.showBanner("VICTORY",
+                "Command Bridge destroyed! Choose your upgrade, then enter the portal to Level 3.",
+                4.2f, null, 0f);
+            ctx.openUpgradeSelect(2);
         }
     }
 
@@ -116,7 +138,7 @@ public class BattleshipBossState implements LevelState {
 
     @Override
     public boolean isStageClear() {
-        return bossWorld != null && bossWorld.isBossDefeated();
+        return false;
     }
 
     @Override
@@ -225,6 +247,15 @@ public class BattleshipBossState implements LevelState {
                     ctx.drawWorldText("VULNERABLE!", turret.getCenterX(),
                         turret.getY() + turret.getHeight() + 18f, 1.1f, Color.GOLD);
                 }
+            }
+        }
+
+        if (bossWorld.isExitPortalActive()) {
+            Rectangle p = bossWorld.getExitPortalBounds();
+            ctx.drawWorldText("LEVEL 3 PORTAL", p.x + p.width * 0.5f, p.y + p.height + 16f, 1.15f, Color.VIOLET);
+            if (bossWorld.isNearExitPortal(ctx.getPlayer())) {
+                ctx.drawWorldText("[" + interactKey + "] Enter Plague Street (Level 3)",
+                    p.x + p.width * 0.5f, p.y + p.height + 36f, 1.35f, Color.WHITE);
             }
         }
     }

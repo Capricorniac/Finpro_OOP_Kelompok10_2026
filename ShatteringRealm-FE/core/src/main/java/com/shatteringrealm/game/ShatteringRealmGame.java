@@ -8,7 +8,13 @@ import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.state.GameState;
 import com.shatteringrealm.game.patterns.state.GameStateManager;
 import com.shatteringrealm.game.patterns.state.ScreenState;
+import com.shatteringrealm.game.systems.DevConfig;
+import com.shatteringrealm.game.systems.Difficulty;
+import com.shatteringrealm.game.systems.GameSettings;
+import com.shatteringrealm.game.systems.PlayerUpgrades;
+import com.shatteringrealm.game.ui.screens.GameScreen;
 import com.shatteringrealm.game.ui.screens.LoadingScreen;
+import com.shatteringrealm.game.weapons.WeaponType;
 
 public class ShatteringRealmGame extends Game {
 
@@ -21,7 +27,28 @@ public class ShatteringRealmGame extends Game {
         assetsManager = new AssetsManager();
         audioManager = new AudioManager(assetsManager);
         stateManager = new GameStateManager();
-        setState(new ScreenState(new LoadingScreen(this)));
+
+        GameScreen.LevelType devStart = DevConfig.resolveStartLevel();
+        if (devStart != null) {
+            assetsManager.loadMusic("audio/music/phase1.mp3");
+            assetsManager.loadSound("audio/sfx/wall_jump.mp3");
+            assetsManager.finishLoading();
+
+            Difficulty diff = DevConfig.resolveStartDifficulty();
+            GameSettings.getInstance().setDifficulty(diff);
+            WeaponType weapon = (devStart == GameScreen.LevelType.TRAINING_ROOM)
+                ? null
+                : DevConfig.resolveStartWeapon();
+            setState(new GameScreen(
+                this,
+                DevConfig.createLevelState(devStart, diff),
+                weapon,
+                new PlayerUpgrades(),
+                DevConfig.shouldStartAtBoss()
+            ));
+        } else {
+            setState(new ScreenState(new LoadingScreen(this)));
+        }
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.shatteringrealm.game.world.levels;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.bosses.BossPart;
 import com.shatteringrealm.game.entities.bosses.BossPart.AttackPattern;
 import com.shatteringrealm.game.entities.enemies.Enemy;
@@ -89,6 +90,8 @@ public class BattleshipBossWorld extends GameWorld {
 
     // Boss arena, cutscene & death sequence state
     private boolean bossArenaLocked = false;
+    private boolean exitPortalActive = false;
+    private final Rectangle exitPortalBounds;
     private BossPhase bossPhase = BossPhase.NOT_STARTED;
     private int monologueIndex = 0;
     private float monologueTimer = 0f;
@@ -129,6 +132,7 @@ public class BattleshipBossWorld extends GameWorld {
         this.layout = BattleshipLevelGenerator.generate(this, effDiff, seed);
         this.worldWidth = layout.worldWidth;
         this.runtimeRng = new Random(seed ^ 0x9E3779B97F4A7C15L);
+        this.exitPortalBounds = new Rectangle(layout.bossArenaMinX + 306f, DECK_TOP_Y, 36f, 54f);
     }
 
     @Override
@@ -328,6 +332,7 @@ public class BattleshipBossWorld extends GameWorld {
                 destroyTimer += dt;
                 if (destroyTimer >= BRIDGE_DESTROY_DURATION) {
                     bossPhase = BossPhase.DEFEATED;
+                    exitPortalActive = true;
                 }
             }
             default -> {}
@@ -468,6 +473,16 @@ public class BattleshipBossWorld extends GameWorld {
             sr.rect(cx - rw * 0.25f, cy - rh * 0.25f, rw * 0.5f, rh * 0.5f);
             sr.end();
         }
+        if (exitPortalActive) {
+            float pulse = 0.78f + 0.22f * (float) Math.sin(bgAnimTime * 5f);
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+            sr.setColor(0.45f * pulse, 0.15f, 0.85f * pulse, 1f);
+            sr.rect(exitPortalBounds.x, exitPortalBounds.y, exitPortalBounds.width, exitPortalBounds.height);
+            sr.setColor(0.85f, 0.65f, 1f, 1f);
+            sr.rect(exitPortalBounds.x + 8f, exitPortalBounds.y + 8f,
+                exitPortalBounds.width - 16f, exitPortalBounds.height - 16f);
+            sr.end();
+        }
     }
 
     @Override
@@ -577,6 +592,7 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     public boolean isBossArenaLocked() { return bossArenaLocked; }
+    public float getBossArenaMinX() { return layout.bossArenaMinX; }
     public float getBossCamX() { return layout.bossCamX; }
     public float getBossCamY() { return layout.bossCamY; }
     public float getBossZoom() { return layout.bossZoom; }
@@ -616,6 +632,11 @@ public class BattleshipBossWorld extends GameWorld {
     public int getTotalTurretCount() { return turrets.size(); }
     public BossPart getCommandBridge() { return commandBridge; }
     public boolean isBossDefeated() { return bossPhase == BossPhase.DEFEATED; }
+    public boolean isExitPortalActive() { return exitPortalActive; }
+    public Rectangle getExitPortalBounds() { return exitPortalBounds; }
+    public boolean isNearExitPortal(Player player) {
+        return exitPortalActive && player != null && player.getBounds().overlaps(exitPortalBounds);
+    }
 
     @Override
     public String getZoneName(float playerX, float playerY) {

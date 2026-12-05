@@ -187,6 +187,9 @@ public class ShadowClone extends CombatTarget {
     }
 
     @Override
+    public boolean countsAsEnemyKill() { return true; }
+
+    @Override
     public boolean hasSprite() {
         return entitySprite != null && entitySprite.hasSprite();
     }

@@ -311,6 +311,9 @@ public class Enemy extends CombatTarget {
 
     public boolean isElite() { return elite; }
 
+    @Override
+    public boolean countsAsEnemyKill() { return true; }
+
     public Rectangle getMeleeHitbox() {
         if (type != EnemyType.MELEE_BRUISER || meleeActiveTimer <= 0f || meleeHitDealt) {
             return null;
@@ -431,4 +434,5 @@ public class Enemy extends CombatTarget {
     public EnemyType getType() { return type; }
     public EnemySpec getSpec() { return spec; }
     public EntitySprite getEntitySprite() { return entitySprite; }
+    public boolean inflictsBleed() { return spec.inflictsBleed(); }
 }

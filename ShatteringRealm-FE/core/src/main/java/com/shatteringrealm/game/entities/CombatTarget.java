@@ -32,6 +32,11 @@ public abstract class CombatTarget extends GameObject {
     protected float immuneFlashTimer = 0f;
     protected float shakeTimer = 0f;
 
+    private int plagueStacks = 0;
+    private int plagueDamagePerSecond = 0;
+    private float plagueDurationTimer = 0f;
+    private float plagueTickAccumulator = 0f;
+
     protected CombatTarget(float x, float y, float width, float height, int hp, String displayName) {
         super(x, y, width, height, hp);
         this.displayName = displayName;
@@ -97,12 +102,60 @@ public abstract class CombatTarget extends GameObject {
 
         sr.setColor(invulnerable ? Color.CYAN : new Color(0.92f, 0.24f, 0.24f, 1f));
         sr.rect(barX, barY, barW * getHpPercent(), barH);
+
+        if (plagueStacks > 0) {
+            sr.setColor(0.45f, 0.95f, 0.30f, 1f);
+            for (int i = 0; i < plagueStacks; i++) {
+                sr.rect(barX + i * 5f, barY + barH + 2f, 3.5f, 3f);
+            }
+        }
     }
+
+    public void applyPlagueDot(int damagePerSecond, float durationSeconds) {
+        if (!active || damagePerSecond <= 0 || durationSeconds <= 0f) return;
+        plagueDamagePerSecond = Math.max(plagueDamagePerSecond, damagePerSecond);
+        plagueStacks = Math.max(plagueStacks, 1);
+        plagueDurationTimer = Math.max(plagueDurationTimer, durationSeconds);
+    }
+
+    public void applyStackingPlagueDot(int damagePerStack, int maxStacks, float durationSeconds) {
+        if (!active || damagePerStack <= 0 || maxStacks <= 0 || durationSeconds <= 0f) return;
+        plagueStacks = Math.min(maxStacks, plagueStacks + 1);
+        plagueDamagePerSecond = Math.max(plagueDamagePerSecond, plagueStacks * damagePerStack);
+        plagueDurationTimer = Math.max(plagueDurationTimer, durationSeconds);
+    }
+
+    public HitResult tickStatusEffects(float delta) {
+        if (!active || plagueDurationTimer <= 0f || plagueDamagePerSecond <= 0) {
+            return null;
+        }
+        plagueDurationTimer -= delta;
+        HitResult result = null;
+        if (!invulnerable) {
+            plagueTickAccumulator += delta;
+            if (plagueTickAccumulator >= 1.0f) {
+                plagueTickAccumulator -= 1.0f;
+                result = receiveHit(plagueDamagePerSecond);
+            }
+        }
+        if (plagueDurationTimer <= 0f || !active) {
+            plagueStacks = 0;
+            plagueDamagePerSecond = 0;
+            plagueDurationTimer = 0f;
+            plagueTickAccumulator = 0f;
+        }
+        return result;
+    }
+
+    public int getPlagueStacks() { return plagueStacks; }
+    public int getPlagueDamagePerSecond() { return plagueDamagePerSecond; }
+    public boolean isPlagued() { return plagueDurationTimer > 0f && plagueDamagePerSecond > 0; }
 
     public boolean hasSprite() { return false; }
     public void renderSprite(SpriteBatch batch) {}
 
     public String getDisplayName() { return displayName; }
+    public boolean countsAsEnemyKill() { return false; }
     public boolean isInfiniteHp() { return infiniteHp; }
     public boolean isInvulnerable() { return invulnerable; }
     public void setInvulnerable(boolean invulnerable) { this.invulnerable = invulnerable; }

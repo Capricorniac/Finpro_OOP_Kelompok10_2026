@@ -42,6 +42,11 @@ public class ChineseTempleState implements LevelState {
     }
 
     @Override
+    public float[] getBossWarpPoint() {
+        return templeWorld != null ? new float[] { 1960f, ChineseTempleWorld.FLOOR_Y } : null;
+    }
+
+    @Override
     public void onInteract(LevelContext ctx) {
         if (templeWorld == null || ctx == null) return;
         if (templeWorld.isExitPortalActive() && templeWorld.isNearExitPortal(ctx.getPlayer())) {
@@ -77,7 +82,7 @@ public class ChineseTempleState implements LevelState {
             ctx.showBanner("VICTORY",
                 "Erlang Shen defeated! Choose your blessing, then enter the portal.",
                 4.2f, null, 0f);
-            ctx.openUpgradeSelect();
+            ctx.openUpgradeSelect(1);
         }
     }
 

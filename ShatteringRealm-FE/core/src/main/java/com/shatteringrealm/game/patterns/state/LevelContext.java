@@ -16,7 +16,8 @@ public interface LevelContext {
     void spawnBlast(float x, float y, float maxRadius);
     void showBanner(String speaker, String text, float duration, String sfxPopup, float sfxDuration);
     void openDifficultySelect();
-    void openUpgradeSelect();
+    void openUpgradeSelect(int levelIndex);
+    default void openUpgradeSelect() { openUpgradeSelect(1); }
     void transitionToNextLevel(LevelState nextLevel);
     void drawLeftText(String text, float x, float y, float scale, Color color);
     void drawCenteredText(String text, float cx, float y, float scale, Color color);

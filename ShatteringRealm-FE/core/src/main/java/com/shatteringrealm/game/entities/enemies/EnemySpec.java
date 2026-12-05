@@ -17,11 +17,21 @@ public class EnemySpec {
     private final int attackDamage;
     private final float projectileSpeedScale;
     private final Color bodyColor;
+    private final boolean inflictsBleed;
 
     public EnemySpec(EnemyType archetype, EntitySprite sprite, String displayName,
                      int maxHp, float width, float height,
                      float moveSpeed, float aggroRange, float attackCooldown,
                      int attackDamage, float projectileSpeedScale, Color bodyColor) {
+        this(archetype, sprite, displayName, maxHp, width, height, moveSpeed,
+            aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, false);
+    }
+
+    public EnemySpec(EnemyType archetype, EntitySprite sprite, String displayName,
+                     int maxHp, float width, float height,
+                     float moveSpeed, float aggroRange, float attackCooldown,
+                     int attackDamage, float projectileSpeedScale, Color bodyColor,
+                     boolean inflictsBleed) {
         this.archetype = (archetype != null) ? archetype : EnemyType.SPREAD_SHOOTER;
         this.sprite = (sprite != null) ? sprite : EntitySprite.none();
         this.displayName = (displayName != null) ? displayName : this.archetype.getDisplayName();
@@ -34,11 +44,12 @@ public class EnemySpec {
         this.attackDamage = Math.max(1, attackDamage);
         this.projectileSpeedScale = Math.max(0.1f, projectileSpeedScale);
         this.bodyColor = (bodyColor != null) ? bodyColor : this.archetype.getBodyColor();
+        this.inflictsBleed = inflictsBleed;
     }
 
     public EnemySpec withSprite(EntitySprite sprite) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withSpriteKey(String spriteKey) {
@@ -47,47 +58,52 @@ public class EnemySpec {
 
     public EnemySpec withName(String displayName) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withMaxHp(int maxHp) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withSize(float width, float height) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withMoveSpeed(float moveSpeed) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withAggroRange(float aggroRange) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withAttackCooldown(float attackCooldown) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withAttackDamage(int attackDamage) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withProjectileSpeedScale(float projectileSpeedScale) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemySpec withBodyColor(Color bodyColor) {
         return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
-            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor);
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
+    }
+
+    public EnemySpec withInflictsBleed(boolean inflictsBleed) {
+        return new EnemySpec(archetype, sprite, displayName, maxHp, width, height,
+            moveSpeed, aggroRange, attackCooldown, attackDamage, projectileSpeedScale, bodyColor, inflictsBleed);
     }
 
     public EnemyType getArchetype() { return archetype; }
@@ -102,4 +118,5 @@ public class EnemySpec {
     public int getAttackDamage() { return attackDamage; }
     public float getProjectileSpeedScale() { return projectileSpeedScale; }
     public Color getBodyColor() { return bodyColor; }
+    public boolean inflictsBleed() { return inflictsBleed; }
 }

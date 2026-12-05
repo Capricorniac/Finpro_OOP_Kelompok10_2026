@@ -43,6 +43,11 @@ public class BowWeapon implements Weapon {
     private int extraArrows = 0;
     private ProjectileEffect effect = ProjectileEffect.NONE;
     private boolean dashUpgradeUnlocked = false;
+    private float chargeTimeMultiplier = 1.0f;
+    private boolean explosiveChargedArrows = false;
+    private boolean cutDestructibleBullets = false;
+    private boolean fullChargeHoming = false;
+    private boolean plagueArrows = false;
 
     @Override
     public WeaponType getType() {
@@ -58,7 +63,7 @@ public class BowWeapon implements Weapon {
             drawFlashTimer = Math.max(0f, drawFlashTimer - dt);
         }
         if (charging) {
-            chargeTimer = Math.min(MAX_CHARGE_TIME, chargeTimer + dt);
+            chargeTimer = Math.min(getEffectiveMaxChargeTime(), chargeTimer + dt);
         }
     }
 
@@ -122,7 +127,7 @@ public class BowWeapon implements Weapon {
         for (Projectile p : projectileManager.getActiveProjectiles()) {
             if (p == null || p.isFromPlayer()) continue;
             if (p.getHitbox().overlaps(playerBounds)) {
-                chargeTimer = MAX_CHARGE_TIME;
+                chargeTimer = getEffectiveMaxChargeTime();
                 empowered = true;
                 pendingEmpowerEvent = true;
                 break;
@@ -164,13 +169,21 @@ public class BowWeapon implements Weapon {
         float startAngle = baseAngle - ((totalArrows - 1) * spreadStep / 2f);
         int pierce = preset.getPierceCount() + bonusPierce;
 
-        WallBehavior wallBehavior = wasEmpowered ? WallBehavior.DESTROY_ON_WALL : preset.getWallBehavior();
+        WallBehavior wallBehavior = WallBehavior.DESTROY_ON_WALL;
+        ProjectileEffect shotEffect = effect;
+        if (plagueArrows && shotEffect == ProjectileEffect.NONE) {
+            shotEffect = ProjectileEffect.POISON;
+        } else if (explosiveChargedArrows && ratio >= 0.5f && shotEffect == ProjectileEffect.NONE) {
+            shotEffect = ProjectileEffect.BURN;
+        }
 
         for (int i = 0; i < totalArrows; i++) {
             float angle = startAngle + i * spreadStep;
             ProjectileMovementStrategy strategy = null;
             if (wasEmpowered && homingTargets != null && !homingTargets.isEmpty()) {
                 strategy = new HomingMovementStrategy(homingTargets, 540f, 3.0f, speed * 1.15f);
+            } else if (fullCharge && fullChargeHoming && homingTargets != null && !homingTargets.isEmpty()) {
+                strategy = new HomingMovementStrategy(homingTargets, 280f, 3.0f, speed * 1.10f);
             } else if (fullCharge) {
                 strategy = new LinearMovementStrategy(speed, speed * 1.15f);
             }
@@ -180,7 +193,7 @@ public class BowWeapon implements Weapon {
                 speed, angle, gravity, preset.getAcceleration(),
                 damage, pierce, preset.isParryable(),
                 preset.getHp(), preset.getLifetime(),
-                wallBehavior, effect,
+                wallBehavior, shotEffect,
                 preset, true, null, strategy
             );
             if (spawned != null) {
@@ -193,8 +206,12 @@ public class BowWeapon implements Weapon {
         }
     }
 
+    public float getEffectiveMaxChargeTime() {
+        return MAX_CHARGE_TIME * chargeTimeMultiplier;
+    }
+
     public float getChargeRatio() {
-        return Math.max(0f, Math.min(1f, chargeTimer / MAX_CHARGE_TIME));
+        return Math.max(0f, Math.min(1f, chargeTimer / getEffectiveMaxChargeTime()));
     }
 
     public boolean isCharging() {
@@ -202,7 +219,7 @@ public class BowWeapon implements Weapon {
     }
 
     public boolean isFullyCharged() {
-        return charging && chargeTimer >= MAX_CHARGE_TIME;
+        return charging && chargeTimer >= getEffectiveMaxChargeTime() - 0.0001f;
     }
 
     public boolean isEmpowered() {
@@ -316,7 +333,17 @@ public class BowWeapon implements Weapon {
     @Override
     public boolean isDashUpgradeUnlocked() { return dashUpgradeUnlocked; }
     public void addBonusPierce(int amount) { this.bonusPierce += amount; }
+    public void setBonusPierce(int bonusPierce) { this.bonusPierce = Math.max(0, bonusPierce); }
     public void addExtraArrows(int amount) { this.extraArrows = Math.max(0, this.extraArrows + amount); }
+    public void setExtraArrows(int extraArrows) { this.extraArrows = Math.max(0, extraArrows); }
+    public void setChargeTimeMultiplier(float mult) { this.chargeTimeMultiplier = Math.max(0.25f, mult); }
+    public void setExplosiveChargedArrows(boolean enabled) { this.explosiveChargedArrows = enabled; }
+    public boolean isExplosiveChargedArrows() { return explosiveChargedArrows; }
+    public void setCutDestructibleBullets(boolean enabled) { this.cutDestructibleBullets = enabled; }
+    public boolean isCutDestructibleBullets() { return cutDestructibleBullets; }
+    public void setFullChargeHoming(boolean enabled) { this.fullChargeHoming = enabled; }
+    public void setPlagueArrows(boolean enabled) { this.plagueArrows = enabled; }
+    public boolean isPlagueArrows() { return plagueArrows; }
     public void setEffect(ProjectileEffect effect) {
         this.effect = (effect != null) ? effect : ProjectileEffect.NONE;
     }

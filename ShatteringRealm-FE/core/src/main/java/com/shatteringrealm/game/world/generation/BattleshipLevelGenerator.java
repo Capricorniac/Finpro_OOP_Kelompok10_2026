@@ -187,6 +187,18 @@ public final class BattleshipLevelGenerator {
         // ── 9 VARIED TURRETS (Smaller & numerous for light/rapid, bigger & fewer for heavy) ──
         // 3 Small Twin-Spread (26x18), 2 Small-Med Flak Wave (28x19), 2 Medium Spiral Ring (34x24),
         // 1 Big Heavy Artillery Mortar (48x32), 1 Huge Super-Heavy Railgun (54x32)
+        Difficulty effDiff = (difficulty != null) ? difficulty : Difficulty.NORMAL;
+        float hpMult = switch (effDiff) {
+            case EASY -> 1.25f;
+            case HARD -> 1.85f;
+            default -> 1.50f;
+        };
+        int bridgeHp = switch (effDiff) {
+            case EASY -> 450;
+            case HARD -> 720;
+            default -> 560;
+        };
+
         boolean mirrorMidWings = rng.nextBoolean();
         EntitySprite twinSprite = EntitySprite.ofKey("textures/bosses/turret_twin.png");
         EntitySprite flakSprite = EntitySprite.ofKey("textures/bosses/turret_flak.png");
@@ -195,60 +207,60 @@ public final class BattleshipLevelGenerator {
         EntitySprite railgunSprite = EntitySprite.ofKey("textures/bosses/turret_railgun.png");
 
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Bow Twin-Spread A", AttackPattern.TWIN_SPREAD, 26f, 18f, 55, twinSprite),
+            BossPartSpec.turret("Bow Twin-Spread A", AttackPattern.TWIN_SPREAD, 26f, 18f, Math.round(55 * hpMult), twinSprite),
             bossArenaMinX + 28f, DECK_TOP_Y, false
         ));
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Aft Twin-Spread B", AttackPattern.TWIN_SPREAD, 26f, 18f, 55, twinSprite),
+            BossPartSpec.turret("Aft Twin-Spread B", AttackPattern.TWIN_SPREAD, 26f, 18f, Math.round(55 * hpMult), twinSprite),
             bossArenaMinX + 594f, DECK_TOP_Y, true
         ));
 
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Port Flak Battery", AttackPattern.FLAK_WAVE, 28f, 19f, 65, flakSprite),
+            BossPartSpec.turret("Port Flak Battery", AttackPattern.FLAK_WAVE, 28f, 19f, Math.round(65 * hpMult), flakSprite),
             bossArenaMinX + 28f, 564f, false
         ));
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Starboard Flak Battery", AttackPattern.FLAK_WAVE, 28f, 19f, 65, flakSprite),
+            BossPartSpec.turret("Starboard Flak Battery", AttackPattern.FLAK_WAVE, 28f, 19f, Math.round(65 * hpMult), flakSprite),
             bossArenaMinX + 592f, 564f, true
         ));
 
         if (mirrorMidWings) {
             addRisingTurret(world, new BossPart(
-                BossPartSpec.turret("Heavy Artillery Mortar", AttackPattern.ARTILLERY_MORTAR, 48f, 32f, 140, mortarSprite),
+                BossPartSpec.turret("Heavy Artillery Mortar", AttackPattern.ARTILLERY_MORTAR, 48f, 32f, Math.round(140 * hpMult), mortarSprite),
                 bossArenaMinX + 148f, 564f, false
             ));
             addRisingTurret(world, new BossPart(
-                BossPartSpec.turret("Wing Twin-Spread C", AttackPattern.TWIN_SPREAD, 26f, 18f, 55, twinSprite),
+                BossPartSpec.turret("Wing Twin-Spread C", AttackPattern.TWIN_SPREAD, 26f, 18f, Math.round(55 * hpMult), twinSprite),
                 bossArenaMinX + 455f, 564f, true
             ));
         } else {
             addRisingTurret(world, new BossPart(
-                BossPartSpec.turret("Wing Twin-Spread C", AttackPattern.TWIN_SPREAD, 26f, 18f, 55, twinSprite),
+                BossPartSpec.turret("Wing Twin-Spread C", AttackPattern.TWIN_SPREAD, 26f, 18f, Math.round(55 * hpMult), twinSprite),
                 bossArenaMinX + 165f, 564f, false
             ));
             addRisingTurret(world, new BossPart(
-                BossPartSpec.turret("Heavy Artillery Mortar", AttackPattern.ARTILLERY_MORTAR, 48f, 32f, 140, mortarSprite),
+                BossPartSpec.turret("Heavy Artillery Mortar", AttackPattern.ARTILLERY_MORTAR, 48f, 32f, Math.round(140 * hpMult), mortarSprite),
                 bossArenaMinX + 444f, 564f, true
             ));
         }
 
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Port Spiral Ring", AttackPattern.SPIRAL_RING, 34f, 24f, 85, spiralSprite),
+            BossPartSpec.turret("Port Spiral Ring", AttackPattern.SPIRAL_RING, 34f, 24f, Math.round(85 * hpMult), spiralSprite),
             bossArenaMinX + 142f, 676f, false
         ));
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Starboard Spiral Ring", AttackPattern.SPIRAL_RING, 34f, 24f, 85, spiralSprite),
+            BossPartSpec.turret("Starboard Spiral Ring", AttackPattern.SPIRAL_RING, 34f, 24f, Math.round(85 * hpMult), spiralSprite),
             bossArenaMinX + 472f, 676f, true
         ));
 
         addRisingTurret(world, new BossPart(
-            BossPartSpec.turret("Crown Heavy Railgun", AttackPattern.RAILGUN, 54f, 32f, 155, railgunSprite),
+            BossPartSpec.turret("Crown Heavy Railgun", AttackPattern.RAILGUN, 54f, 32f, Math.round(155 * hpMult), railgunSprite),
             bossArenaMinX + 297f, 720f, true
         ));
 
         // centered core encounter
         BossPartSpec bridgeSpec = BossPartSpec.core(
-            "Captain's Command Bridge", 80f, 94f, 300,
+            "Captain's Command Bridge", 80f, 94f, bridgeHp,
             EntitySprite.ofKey("textures/bosses/command_bridge.png")
         ).withShockwaveFloorY(DECK_TOP_Y);
         BossPart bridge = new BossPart(bridgeSpec, bossArenaMinX + 284f, 504f, true);

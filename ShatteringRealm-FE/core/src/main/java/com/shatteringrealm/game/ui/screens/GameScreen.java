@@ -27,17 +27,23 @@ import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
+import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.patterns.state.BattleshipBossState;
 import com.shatteringrealm.game.patterns.state.ChineseTempleState;
 import com.shatteringrealm.game.patterns.state.GameState;
+import com.shatteringrealm.game.patterns.state.GrotesqueHeartState;
 import com.shatteringrealm.game.patterns.state.LevelContext;
 import com.shatteringrealm.game.patterns.state.LevelState;
+import com.shatteringrealm.game.patterns.state.PlagueStreetState;
 import com.shatteringrealm.game.patterns.state.ScreenState;
 import com.shatteringrealm.game.patterns.state.TrainingRoomState;
+import com.shatteringrealm.game.systems.DevConfig;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.systems.PlayerUpgrades;
 import com.shatteringrealm.game.systems.ProjectileManager;
+import com.shatteringrealm.game.systems.RunStats;
+import com.shatteringrealm.game.systems.WeaponBuff;
 import com.shatteringrealm.game.systems.WeaponFactory;
 import com.shatteringrealm.game.ui.FloatingDamageText;
 import com.shatteringrealm.game.weapons.BowWeapon;
@@ -63,7 +69,9 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     public enum LevelType {
         TRAINING_ROOM,
         CHINESE_TEMPLE,
-        BATTLESHIP_BOSS
+        BATTLESHIP_BOSS,
+        PLAGUE_STREET,
+        GROTESQUE_HEART
     }
 
     private enum OverlayState {
@@ -71,8 +79,14 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         PAUSE,
         DIFFICULTY_SELECT,
         UPGRADE_SELECT,
-        STAGE_CLEAR,
-        GAME_OVER
+        DEV_WARP
+    }
+
+    private enum HitSource {
+        MELEE,
+        PLAYER_PROJ,
+        REFLECTED,
+        AOE
     }
 
     private static class BlastVisual {
@@ -94,18 +108,15 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
     private static final String[] PAUSE_OPTIONS = { "Play", "Exit" };
     private static final String[] DIFFICULTY_OPTIONS = { "Easy", "Normal", "Hard", "Cancel" };
-    private static final String[] UPGRADE_OPTIONS = {
-        "Weapon Dash Upgrade",
-        "Extra Damage (+8 ATK)",
-        "Extra Health (+40 Max HP)"
-    };
-    private static final String[] CLEAR_OPTIONS = { "Return to Training Room", "Return to Title Screen" };
-    private static final String[] GAME_OVER_OPTIONS = { "Return to Training Room", "Return to Title Screen" };
 
     private final ShatteringRealmGame game;
     private final LevelState levelState;
     private final WeaponType startingWeapon;
     private final PlayerUpgrades upgrades;
+    private final boolean startAtBoss;
+    private final RunStats runStats;
+    private int upgradeModalLevel = 1;
+    private WeaponBuff[] currentUpgradeChoices = WeaponBuff.forLevelAndWeapon(1, WeaponType.DUAL_BLADES);
     private boolean disposed = false;
     private final float[] camOverrideBuf = new float[3];
     private final String[] dialogueBuf = new String[3];
@@ -162,6 +173,8 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             switch (levelType != null ? levelType : LevelType.TRAINING_ROOM) {
                 case CHINESE_TEMPLE -> new ChineseTempleState(GameSettings.getInstance().getDifficulty());
                 case BATTLESHIP_BOSS -> new BattleshipBossState(GameSettings.getInstance().getDifficulty());
+                case PLAGUE_STREET -> new PlagueStreetState(GameSettings.getInstance().getDifficulty());
+                case GROTESQUE_HEART -> new GrotesqueHeartState(GameSettings.getInstance().getDifficulty());
                 default -> new TrainingRoomState();
             },
             startingWeapon,
@@ -174,10 +187,22 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
     public GameScreen(ShatteringRealmGame game, LevelState levelState, WeaponType startingWeapon,
                       PlayerUpgrades upgrades) {
+        this(game, levelState, startingWeapon, upgrades, false);
+    }
+
+    public GameScreen(ShatteringRealmGame game, LevelState levelState, WeaponType startingWeapon,
+                      PlayerUpgrades upgrades, boolean startAtBoss) {
+        this(game, levelState, startingWeapon, upgrades, startAtBoss, new RunStats());
+    }
+
+    public GameScreen(ShatteringRealmGame game, LevelState levelState, WeaponType startingWeapon,
+                      PlayerUpgrades upgrades, boolean startAtBoss, RunStats runStats) {
         this.game = game;
         this.levelState = (levelState != null) ? levelState : new TrainingRoomState();
         this.startingWeapon = startingWeapon;
         this.upgrades = (upgrades != null) ? upgrades.copy() : new PlayerUpgrades();
+        this.startAtBoss = startAtBoss;
+        this.runStats = (runStats != null) ? runStats.copy() : new RunStats();
     }
 
     @Override
@@ -206,8 +231,19 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         projectileManager = new ProjectileManager(64);
         inputHandler = new InputHandler();
 
-        camBaseX = Math.max(WORLD_WIDTH / 2f, world.getSpawnX());
-        camBaseY = Math.max(WORLD_HEIGHT / 2f, world.getSpawnY() + 34f);
+        float initCamX = world.getSpawnX();
+        float initCamY = world.getSpawnY();
+        if (startAtBoss) {
+            float[] bossPt = levelState.getBossWarpPoint();
+            if (bossPt != null) {
+                player.teleportTo(bossPt[0], bossPt[1]);
+                initCamX = bossPt[0];
+                initCamY = bossPt[1];
+            }
+        }
+
+        camBaseX = Math.max(WORLD_WIDTH / 2f, initCamX);
+        camBaseY = Math.max(WORLD_HEIGHT / 2f, initCamY + 34f);
         worldCamera.zoom = 1.0f;
         updateCamera(0f, 1f);
 
@@ -285,6 +321,23 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         if (Gdx.input == null) return false;
 
         if (overlayState == OverlayState.NONE) {
+            if (DevConfig.isEnabled()) {
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
+                    overlayState = OverlayState.DEV_WARP;
+                    menuIndex = 0;
+                    return false;
+                }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F2)) {
+                    warpToCurrentBoss();
+                    return false;
+                }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) return warpToLevel(LevelType.TRAINING_ROOM);
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F6)) return warpToLevel(LevelType.CHINESE_TEMPLE);
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F7)) return warpToLevel(LevelType.BATTLESHIP_BOSS);
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F8)) return warpToLevel(LevelType.PLAGUE_STREET);
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F9)) return warpToLevel(LevelType.GROTESQUE_HEART);
+            }
+
             if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
                 overlayState = OverlayState.PAUSE;
                 menuIndex = 0;
@@ -350,57 +403,134 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 }
             }
             case UPGRADE_SELECT -> {
-                if (up) menuIndex = (menuIndex - 1 + UPGRADE_OPTIONS.length) % UPGRADE_OPTIONS.length;
-                if (down) menuIndex = (menuIndex + 1) % UPGRADE_OPTIONS.length;
+                int len = Math.max(1, currentUpgradeChoices.length);
+                if (up) menuIndex = (menuIndex - 1 + len) % len;
+                if (down) menuIndex = (menuIndex + 1) % len;
                 if (confirm) {
-                    if (menuIndex == 0) {
-                        upgrades.unlockDashUpgrade();
+                    WeaponBuff chosen = currentUpgradeChoices[menuIndex];
+                    if (chosen != null) {
+                        upgrades.addBuff(chosen);
+                        runStats.recordBuff(chosen.getDisplayName()
+                            + " (+" + chosen.getBonusMaxHp() + " HP, +" + chosen.getBonusDamage() + " ATK)");
+                        upgrades.applyToPlayer(player);
                         floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
-                            "DASH UPGRADE UNLOCKED!", Color.CYAN);
-                    } else if (menuIndex == 1) {
-                        upgrades.addBonusDamage(8);
-                        floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
-                            "+8 BONUS DAMAGE!", Color.GOLD);
-                    } else {
-                        upgrades.addBonusMaxHp(40);
-                        floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
-                            "+40 MAX HP!", Color.GREEN);
+                            chosen.getDisplayName().toUpperCase() + "!", Color.GOLD);
                     }
-                    upgrades.applyToPlayer(player);
                     overlayState = OverlayState.NONE;
                 }
             }
-            case STAGE_CLEAR -> {
-                if (up) menuIndex = (menuIndex - 1 + CLEAR_OPTIONS.length) % CLEAR_OPTIONS.length;
-                if (down) menuIndex = (menuIndex + 1) % CLEAR_OPTIONS.length;
-                if (confirm) {
-                    if (menuIndex == 0) {
-                        WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : null;
-                        game.setState(new GameScreen(game, new TrainingRoomState(), equipped));
-                    } else {
-                        game.setState(new ScreenState(new TitleScreen(game)));
+            case DEV_WARP -> {
+                String[] opts = buildDevMenuOptions();
+                if (up) menuIndex = (menuIndex - 1 + opts.length) % opts.length;
+                if (down) menuIndex = (menuIndex + 1) % opts.length;
+                if (esc || Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
+                    overlayState = OverlayState.NONE;
+                } else if (confirm) {
+                    switch (menuIndex) {
+                        case 0 -> { return warpToLevel(LevelType.TRAINING_ROOM); }
+                        case 1 -> { return warpToLevel(LevelType.CHINESE_TEMPLE); }
+                        case 2 -> { return warpToLevel(LevelType.BATTLESHIP_BOSS); }
+                        case 3 -> { return warpToLevel(LevelType.PLAGUE_STREET); }
+                        case 4 -> { return warpToLevel(LevelType.GROTESQUE_HEART); }
+                        case 5 -> {
+                            overlayState = OverlayState.NONE;
+                            warpToCurrentBoss();
+                        }
+                        case 6 -> cycleDevWeapon();
+                        case 7 -> {
+                            upgrades.setDashUpgradeUnlocked(!upgrades.isDashUpgradeUnlocked());
+                            upgrades.applyToPlayer(player);
+                        }
+                        case 8 -> cycleDevDifficulty();
+                        case 9 -> {
+                            openEndScreen(true);
+                            return true;
+                        }
+                        default -> {}
                     }
-                    dispose();
-                    return true;
-                }
-            }
-            case GAME_OVER -> {
-                if (up) menuIndex = (menuIndex - 1 + GAME_OVER_OPTIONS.length) % GAME_OVER_OPTIONS.length;
-                if (down) menuIndex = (menuIndex + 1) % GAME_OVER_OPTIONS.length;
-                if (confirm) {
-                    if (menuIndex == 0) {
-                        // Fresh roguelike reset back to Training Room
-                        game.setState(new GameScreen(game, new TrainingRoomState(), null));
-                    } else {
-                        game.setState(new ScreenState(new TitleScreen(game)));
-                    }
-                    dispose();
-                    return true;
                 }
             }
             default -> {}
         }
         return false;
+    }
+
+    private boolean warpToLevel(LevelType target) {
+        Difficulty diff = GameSettings.getInstance().getDifficulty();
+        WeaponType weapon;
+        if (player.hasWeapon()) {
+            weapon = player.getWeapon().getType();
+        } else if (target == LevelType.TRAINING_ROOM) {
+            weapon = null;
+        } else {
+            weapon = DevConfig.DEFAULT_WEAPON;
+        }
+        RunStats nextStats = (target == LevelType.TRAINING_ROOM) ? new RunStats() : runStats.copy();
+        game.setState(new GameScreen(game, DevConfig.createLevelState(target, diff), weapon, upgrades.copy(), false, nextStats));
+        dispose();
+        return true;
+    }
+
+    private void warpToCurrentBoss() {
+        float[] pt = levelState.getBossWarpPoint();
+        if (pt == null) {
+            floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f, "NO BOSS IN THIS LEVEL", Color.SALMON);
+            return;
+        }
+        player.teleportTo(pt[0], pt[1]);
+        projectileManager.clear();
+        camBaseX = pt[0];
+        camBaseY = pt[1] + 34f;
+        updateCamera(0f, 1f);
+        floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f, "WARPED TO BOSS", Color.CYAN);
+    }
+
+    private void cycleDevWeapon() {
+        WeaponType[] types = WeaponType.values();
+        WeaponType next;
+        if (!player.hasWeapon()) {
+            next = types[0];
+        } else {
+            int idx = player.getWeapon().getType().ordinal();
+            next = types[(idx + 1) % types.length];
+        }
+        player.equipWeapon(WeaponFactory.createWeapon(next));
+        upgrades.applyToPlayer(player);
+    }
+
+    private void cycleDevDifficulty() {
+        Difficulty curr = GameSettings.getInstance().getDifficulty();
+        Difficulty next = switch (curr) {
+            case EASY -> Difficulty.NORMAL;
+            case NORMAL -> Difficulty.HARD;
+            case HARD -> Difficulty.EASY;
+        };
+        GameSettings.getInstance().setDifficulty(next);
+    }
+
+    private String[] buildDevMenuOptions() {
+        String weaponLabel = player.hasWeapon() ? formatWeaponName(player.getWeapon().getType()) : "None";
+        return new String[] {
+            "Training Room",
+            "Level 1: Chinese Temple (Erlang Shen)",
+            "Level 2: Land Battleship",
+            "Level 3: Plague Street (The Doctor)",
+            "Level 4: Grotesque Heart (The Heart)",
+            "Warp to Current Boss Arena",
+            "Cycle Weapon: " + weaponLabel,
+            "Dash Upgrade: " + (upgrades.isDashUpgradeUnlocked() ? "ON" : "OFF"),
+            "Difficulty: " + GameSettings.getInstance().getDifficulty().getDisplayName(),
+            "Preview End Screen"
+        };
+    }
+
+    private void openEndScreen(boolean victory) {
+        RunStats snapshot = runStats.copy();
+        snapshot.setVictory(victory);
+        snapshot.setDifficulty(GameSettings.getInstance().getDifficulty());
+        snapshot.setWeaponUsed(player.hasWeapon() ? player.getWeapon().getType() : startingWeapon);
+        game.setState(new EndScreen(game, snapshot));
+        dispose();
     }
 
     private void triggerHitstop(float duration) {
@@ -450,14 +580,43 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                     floatingText.spawn(ev.x, ev.y + 10f, "PERFECT PARRY!", Color.GOLD);
                     triggerHitstop(0.045f);
                     triggerScreenShake(0.14f, 2.6f);
+                    if (upgrades.hasBuff(WeaponBuff.AXE_L2_BULKHEAD_PARRY)) {
+                        int healed = player.heal(12);
+                        if (healed > 0) {
+                            floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 14f,
+                                "+" + healed + " HP", Color.GREEN);
+                        }
+                    }
                 } else {
                     floatingText.spawn(ev.x, ev.y + 10f, "DEFLECT", Color.LIGHT_GRAY);
+                }
+            }
+        } else if (player.getWeapon() instanceof DualBladesWeapon blades) {
+            for (DualBladesWeapon.ParryEvent ev : blades.consumeParryEvents()) {
+                if (ev.parried) {
+                    floatingText.spawn(ev.x, ev.y + 10f, "PARRY!", Color.GOLD);
+                    triggerHitstop(0.03f);
+                    if (upgrades.hasBuff(WeaponBuff.BLADES_L1_LOTUS_DEFLECTION)) {
+                        int healed = player.heal(10);
+                        if (healed > 0) {
+                            floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 14f,
+                                "+" + healed + " HP", Color.GREEN);
+                        }
+                    }
+                } else {
+                    floatingText.spawn(ev.x, ev.y + 10f, "DESTROYED", Color.LIGHT_GRAY);
                 }
             }
         } else if (player.getWeapon() instanceof BowWeapon bow && bow.consumePendingEmpowerEvent()) {
             floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f, "EMPOWERED! +50%", Color.CYAN);
             triggerHitstop(0.03f);
             triggerScreenShake(0.10f, 1.8f);
+        }
+
+        int bleedTick = player.consumePendingBleedDamage();
+        if (bleedTick > 0) {
+            floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 14f,
+                "-" + bleedTick + " BLEED", Color.SCARLET);
         }
 
         // 3. Update Enemies & Kamikaze death bursts
@@ -475,6 +634,9 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         // 5. Resolve player weapon/projectile hits vs targets & barrel explosions
         resolveCombatHits();
+
+        // 5b. Tick Plague DOT and other status effects on active combat targets
+        tickTargetStatusEffects(dt);
 
         // 6. Resolve enemy bullets, hazards, enemy melee, and health orbs vs player
         resolvePlayerDamageAndPickups();
@@ -495,11 +657,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         // 9. Check Game Over / Stage Clear
         if (player.isDead()) {
-            overlayState = OverlayState.GAME_OVER;
-            menuIndex = 0;
+            openEndScreen(false);
+            return;
         } else if (levelState.isStageClear()) {
-            overlayState = OverlayState.STAGE_CLEAR;
-            menuIndex = 0;
+            openEndScreen(true);
+            return;
         }
     }
 
@@ -527,7 +689,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                     for (CombatTarget target : world.getCombatTargets()) {
                         if (!target.isActive()) continue;
                         if (meleeBox.overlaps(target.getHurtbox()) && currentSwingHits.add(target)) {
-                            applyHitToTarget(target, weapon.getDamage());
+                            applyHitToTarget(target, weapon.getDamage(), HitSource.MELEE, weapon.getType(), comboStep);
                         }
                     }
                 }
@@ -538,14 +700,43 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         }
 
         // Player (and parried) projectile hitbox resolution
+        boolean armorPiercingBolts = upgrades.hasBuff(WeaponBuff.BOW_L2_ARMOR_PIERCING);
         for (Projectile proj : projectileManager.getActiveProjectiles()) {
             if (!proj.isActive() || !proj.isFromPlayer() || proj.isStuck()) continue;
 
             Rectangle projBox = proj.getHitbox();
+            // player projectiles destroy destructible enemy projectiles without parrying
+            if (!proj.isReflected()) {
+                boolean cutsWithoutBreaking = armorPiercingBolts
+                    && proj.getType() == ProjectileType.ARROW && proj.getGravity() == 0f;
+                for (Projectile enemyProj : projectileManager.getActiveProjectiles()) {
+                    if (!enemyProj.isActive() || enemyProj.isFromPlayer() || enemyProj.isStuck()
+                        || !enemyProj.isDestructible()) {
+                        continue;
+                    }
+                    if (projBox.overlaps(enemyProj.getHitbox())) {
+                        enemyProj.destroy();
+                        floatingText.spawn(enemyProj.getCenterX(), enemyProj.getCenterY() + 8f,
+                            "DESTROYED", Color.LIGHT_GRAY);
+                        if (!cutsWithoutBreaking) {
+                            if (proj.getPierceCount() == 0) {
+                                proj.destroy();
+                                break;
+                            } else if (proj.getPierceCount() > 0) {
+                                proj.setPierceCount(proj.getPierceCount() - 1);
+                            }
+                        }
+                    }
+                }
+            }
+            if (proj.isDestroyed()) continue;
+
             for (CombatTarget target : world.getCombatTargets()) {
                 if (!target.isActive()) continue;
                 if (projBox.overlaps(target.getHurtbox()) && proj.onHitTarget(target)) {
-                    applyHitToTarget(target, proj.getDamage(), proj.isReflected());
+                    HitSource src = proj.isReflected() ? HitSource.REFLECTED : HitSource.PLAYER_PROJ;
+                    applyHitToTarget(target, proj.getDamage(), src,
+                        proj.getType() == ProjectileType.ARROW ? WeaponType.BOW : null, -1);
                     if (proj.isDestroyed()) break;
                 }
             }
@@ -555,29 +746,128 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         processDestroyedSideEffects();
     }
 
-    private void applyHitToTarget(CombatTarget target, int damage) {
-        applyHitToTarget(target, damage, false);
+    private void tickTargetStatusEffects(float dt) {
+        List<CombatTarget> snapshot = new ArrayList<>(world.getCombatTargets());
+        for (CombatTarget target : snapshot) {
+            CombatTarget.HitResult dotRes = target.tickStatusEffects(dt);
+            if (dotRes == null || !dotRes.hit || dotRes.immune) continue;
+
+            float textX = target.getCenterX();
+            float textY = target.getY() + target.getHeight() + 8f;
+            floatingText.spawn(textX, textY, "-" + dotRes.damageDealt + " PLAGUE", Color.LIME);
+            if (dotRes.destroyed) {
+                onTargetDestroyed(target, textX, textY);
+            }
+        }
     }
 
-    private void applyHitToTarget(CombatTarget target, int damage, boolean reflected) {
+    private void applyHitToTarget(CombatTarget target, int damage) {
+        applyHitToTarget(target, damage, HitSource.AOE, null, -1);
+    }
+
+    private void applyHitToTarget(CombatTarget target, int damage, HitSource source,
+                                  WeaponType weaponType, int comboStep) {
+        int adjustedDamage = damage;
+        if (source == HitSource.MELEE && weaponType == WeaponType.WAR_AXE
+            && upgrades.hasBuff(WeaponBuff.AXE_L3_REAPERS_EXECUTION)
+            && !target.isInfiniteHp() && target.getHpPercent() < 0.50f) {
+            adjustedDamage = Math.max(1, Math.round(adjustedDamage * 1.4f));
+        }
+
+        boolean reflected = (source == HitSource.REFLECTED);
         CombatTarget.HitResult result = (reflected && target instanceof ErlangShenBoss boss)
-            ? boss.receiveReflectedHit(damage)
-            : target.receiveHit(damage);
+            ? boss.receiveReflectedHit(adjustedDamage)
+            : target.receiveHit(adjustedDamage);
         if (!result.hit) return;
 
         float textX = target.getCenterX();
         float textY = target.getY() + target.getHeight() + 8f;
         if (result.immune) {
             floatingText.spawnImmune(textX, textY);
-        } else {
-            floatingText.spawnDamage(textX, textY, result.damageDealt);
-            if (result.destroyed) {
-                floatingText.spawn(textX, textY + 14f, "DESTROYED!", Color.ORANGE);
-                if (target instanceof BossPart part && part.getPartType() == BossPart.PartType.TURRET) {
-                    activeBlasts.add(new BlastVisual(target.getCenterX(), target.getCenterY(), 34f));
-                    triggerHitstop(0.055f);
-                    triggerScreenShake(0.28f, 4.2f);
+            return;
+        }
+
+        floatingText.spawnDamage(textX, textY, result.damageDealt);
+        if (result.destroyed) {
+            onTargetDestroyed(target, textX, textY);
+        }
+
+        // apply non-recursive weapon buff effects after hit lands
+        if (source == HitSource.MELEE) {
+            if (weaponType == WeaponType.DUAL_BLADES) {
+                if (target.isActive() && upgrades.hasBuff(WeaponBuff.BLADES_L3_PLAGUE_FANG)) {
+                    target.applyStackingPlagueDot(2, 5, 4.0f);
+                    floatingText.spawn(textX, textY + 22f, "PLAGUE x" + target.getPlagueStacks(), Color.LIME);
                 }
+                if (comboStep == 3 && upgrades.hasBuff(WeaponBuff.BLADES_L2_SPARK_SHREDDER)) {
+                    triggerWeaponAoeBlast(target, 36f, Math.max(8, result.damageDealt / 2));
+                }
+                if (target.isActive() && upgrades.hasBuff(WeaponBuff.BLADES_L3_SHADOW_TWIN)) {
+                    int echoDmg = Math.max(1, Math.round(result.damageDealt * 0.35f));
+                    applyHitToTarget(target, echoDmg, HitSource.AOE, null, -1);
+                }
+            } else if (weaponType == WeaponType.WAR_AXE) {
+                if (target.isActive() && upgrades.hasBuff(WeaponBuff.AXE_L3_ROTTING_CLEAVER)) {
+                    target.applyPlagueDot(8, 4.0f);
+                    floatingText.spawn(textX, textY + 22f, "PLAGUE!", Color.LIME);
+                }
+                if (upgrades.hasBuff(WeaponBuff.AXE_L2_ARTILLERY_IMPACT)) {
+                    triggerWeaponAoeBlast(target, 48f, Math.max(10, result.damageDealt / 2));
+                }
+                if (upgrades.hasBuff(WeaponBuff.AXE_L3_BLOODLETTING_EDGE)) {
+                    int healed = player.heal(6);
+                    if (healed > 0) {
+                        floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
+                            "+" + healed + " HP", Color.GREEN);
+                    }
+                }
+            }
+        } else if (source == HitSource.PLAYER_PROJ && weaponType == WeaponType.BOW) {
+            if (target.isActive() && upgrades.hasBuff(WeaponBuff.BOW_L3_PLAGUE_ARROWS)) {
+                target.applyPlagueDot(3, 4.0f);
+            }
+            if (upgrades.hasBuff(WeaponBuff.BOW_L2_INCENDIARY_WARHEADS) && result.damageDealt >= 24) {
+                triggerWeaponAoeBlast(target, 42f, Math.max(8, result.damageDealt / 2));
+            }
+        }
+    }
+
+    private void onTargetDestroyed(CombatTarget target, float textX, float textY) {
+        if (target.countsAsEnemyKill()) {
+            runStats.incrementEnemiesKilled();
+            int killHeal = 0;
+            if (upgrades.hasBuff(WeaponBuff.BOW_L3_LEECH_TINCTURE)) {
+                killHeal = Math.max(killHeal, 12);
+            }
+            if (upgrades.hasBuff(WeaponBuff.BLADES_L3_SANGUINE_DRAUGHT)) {
+                killHeal = Math.max(killHeal, 15);
+            }
+            if (killHeal > 0) {
+                int healed = player.heal(killHeal);
+                if (healed > 0) {
+                    floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
+                        "+" + healed + " HP", Color.GREEN);
+                }
+            }
+        }
+        floatingText.spawn(textX, textY + 14f, "DESTROYED!", Color.ORANGE);
+        if (target instanceof BossPart part && part.getPartType() == BossPart.PartType.TURRET) {
+            activeBlasts.add(new BlastVisual(target.getCenterX(), target.getCenterY(), 34f));
+            triggerHitstop(0.055f);
+            triggerScreenShake(0.28f, 4.2f);
+        }
+    }
+
+    private void triggerWeaponAoeBlast(CombatTarget epicenter, float radius, int blastDamage) {
+        float cx = epicenter.getCenterX();
+        float cy = epicenter.getCenterY();
+        activeBlasts.add(new BlastVisual(cx, cy, radius));
+        List<CombatTarget> targets = new ArrayList<>(world.getCombatTargets());
+        for (CombatTarget other : targets) {
+            if (!other.isActive() || other == epicenter) continue;
+            float dist = (float) Math.hypot(other.getCenterX() - cx, other.getCenterY() - cy);
+            if (dist <= radius) {
+                applyHitToTarget(other, blastDamage, HitSource.AOE, null, -1);
             }
         }
     }
@@ -668,6 +958,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 if (dealt > 0) {
                     floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 10f,
                         "-" + dealt, Color.SALMON);
+                    if (enemy.inflictsBleed()) {
+                        player.applyBleed(0.10f, 4.0f);
+                        floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 24f,
+                            "BLEED!", Color.SCARLET);
+                    }
                     break;
                 }
             }
@@ -838,6 +1133,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         // Floating damage numbers
         floatingText.render(batch, font, worldViewport, uiViewport);
 
+        if (DevConfig.isEnabled()) {
+            drawLeftText("[DEV] F1: Warp Menu  |  F2: Boss  |  F5-F9: Levels",
+                UI_WIDTH - 420f, 22f, 0.95f, Color.CYAN);
+        }
+
         batch.end();
 
         // Bottom RPG Dialogue Banner
@@ -928,7 +1228,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     }
 
     @Override
-    public void openUpgradeSelect() {
+    public void openUpgradeSelect(int levelIndex) {
+        WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
+        this.upgradeModalLevel = Math.max(1, Math.min(3, levelIndex));
+        this.currentUpgradeChoices = WeaponBuff.forLevelAndWeapon(this.upgradeModalLevel, equipped);
         overlayState = OverlayState.UPGRADE_SELECT;
         menuIndex = 0;
     }
@@ -936,7 +1239,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     @Override
     public void transitionToNextLevel(LevelState nextLevel) {
         WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
-        game.setState(new GameScreen(game, nextLevel, equipped, upgrades.copy()));
+        game.setState(new GameScreen(game, nextLevel, equipped, upgrades.copy(), false, runStats.copy()));
         dispose();
     }
 
@@ -953,8 +1256,17 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         shapeRenderer.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
 
-        float boxW = 540f;
-        float boxH = (overlayState == OverlayState.DIFFICULTY_SELECT) ? 350f : 300f;
+        float boxW = switch (overlayState) {
+            case UPGRADE_SELECT -> 760f;
+            case DEV_WARP -> 620f;
+            default -> 540f;
+        };
+        float boxH = switch (overlayState) {
+            case DEV_WARP -> 590f;
+            case UPGRADE_SELECT -> 420f;
+            case DIFFICULTY_SELECT -> 350f;
+            default -> 300f;
+        };
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
 
@@ -983,20 +1295,19 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 options = DIFFICULTY_OPTIONS;
             }
             case UPGRADE_SELECT -> {
-                title = "CHOOSE YOUR BLESSING";
-                subtitle = "Erlang Shen defeated! Pick 1 upgrade before entering Level 2:";
-                options = UPGRADE_OPTIONS;
+                title = WeaponBuff.getRealmTitle(upgradeModalLevel);
+                subtitle = "Every choice grants +" + WeaponBuff.getRealmBonusHp(upgradeModalLevel)
+                    + " Max HP & +" + WeaponBuff.getRealmBonusDamage(upgradeModalLevel) + " ATK:";
+                options = new String[currentUpgradeChoices.length];
+                for (int i = 0; i < currentUpgradeChoices.length; i++) {
+                    options[i] = currentUpgradeChoices[i].getDisplayName();
+                }
             }
-            case STAGE_CLEAR -> {
-                title = "BATTLESHIP BRIDGE DESTROYED!";
-                subtitle = "The Captain fled to another realm! [Boss Buff Slot: TBD]";
-                options = CLEAR_OPTIONS;
-            }
-            case GAME_OVER -> {
-                title = "GAME OVER";
-                subtitle = "Your run ended aboard the Land Battleship.";
-                titleColor = Color.SALMON;
-                options = GAME_OVER_OPTIONS;
+            case DEV_WARP -> {
+                title = "DEV LEVEL WARP";
+                subtitle = "F5: Train  |  F6-F9: Lvl 1-4  |  F2: Boss";
+                titleColor = Color.CYAN;
+                options = buildDevMenuOptions();
             }
             default -> {
                 return;
@@ -1009,12 +1320,29 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             drawCenteredText(subtitle, UI_WIDTH / 2f, boxY + boxH - 72f, 1.1f, Color.LIGHT_GRAY);
         }
 
-        float startY = boxY + boxH - (subtitle != null ? 130f : 105f);
-        float step = 48f;
-        for (int i = 0; i < options.length; i++) {
-            boolean selected = (i == menuIndex);
-            String label = selected ? "> " + options[i] + " <" : options[i];
-            drawCenteredText(label, UI_WIDTH / 2f, startY - i * step, 1.45f, selected ? Color.GOLD : Color.WHITE);
+        if (overlayState == OverlayState.UPGRADE_SELECT) {
+            float startY = boxY + boxH - 122f;
+            float rowStep = 82f;
+            for (int i = 0; i < currentUpgradeChoices.length; i++) {
+                boolean selected = (i == menuIndex);
+                WeaponBuff buff = currentUpgradeChoices[i];
+                String label = selected ? "> " + buff.getDisplayName() + " <" : buff.getDisplayName();
+                drawCenteredText(label, UI_WIDTH / 2f, startY - i * rowStep, 1.40f,
+                    selected ? Color.GOLD : Color.WHITE);
+                drawCenteredText(buff.getDescription(), UI_WIDTH / 2f, startY - i * rowStep - 26f, 0.98f,
+                    selected ? Color.CYAN : Color.LIGHT_GRAY);
+            }
+        } else {
+            boolean isDev = (overlayState == OverlayState.DEV_WARP);
+            float startY = boxY + boxH - (isDev ? 104f : (subtitle != null ? 130f : 105f));
+            float step = isDev ? 38f : 48f;
+            float optionScale = isDev ? 1.20f : 1.45f;
+            for (int i = 0; i < options.length; i++) {
+                boolean selected = (i == menuIndex);
+                String label = selected ? "> " + options[i] + " <" : options[i];
+                drawCenteredText(label, UI_WIDTH / 2f, startY - i * step, optionScale,
+                    selected ? Color.GOLD : Color.WHITE);
+            }
         }
 
         drawCenteredText("W/S or Arrows: Move   |   ENTER / SPACE: Confirm",

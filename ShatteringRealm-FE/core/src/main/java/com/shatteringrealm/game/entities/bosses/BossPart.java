@@ -463,6 +463,8 @@ public class BossPart extends CombatTarget {
     }
 
     public PartType getPartType() { return partType; }
+    @Override
+    public boolean countsAsEnemyKill() { return partType == PartType.CORE; }
     public AttackPattern getAttackPattern() { return attackPattern; }
     public PartState getPartState() { return partState; }
     public BossPartSpec getSpec() { return spec; }

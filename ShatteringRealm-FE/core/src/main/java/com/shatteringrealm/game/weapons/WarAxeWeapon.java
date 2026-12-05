@@ -6,6 +6,8 @@ import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
+import com.shatteringrealm.game.entities.projectiles.ProjectileType;
+import com.shatteringrealm.game.entities.projectiles.WallBehavior;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,8 +27,8 @@ public class WarAxeWeapon implements Weapon {
         }
     }
 
+    public static final float DEFAULT_MOVEMENT_LOCK = 0.2f;
     private static final float SWING_DURATION = 0.22f;
-    private static final float MOVEMENT_LOCK_DURATION = 0.2f;
     private static final float PARRY_SPEED_MULT = 1.5f;
     private static final float CLEAVE_REACH = 30f;
     private static final float CLEAVE_HEIGHT = 32f;
@@ -40,6 +42,10 @@ public class WarAxeWeapon implements Weapon {
     private int bonusDamage = 0;
     private ProjectileEffect effect = ProjectileEffect.KNOCKBACK;
     private boolean dashUpgradeUnlocked = false;
+    private boolean shockwaveOnSwing = false;
+    private float movementLockDuration = DEFAULT_MOVEMENT_LOCK;
+    private float cooldownMultiplier = 1.0f;
+    private float extraParryWindow = 0f;
     private final Rectangle hitboxRect = new Rectangle();
     private final Rectangle perfectParryRect = new Rectangle();
     private final List<ParryEvent> pendingParryEvents = new ArrayList<>();
@@ -78,10 +84,27 @@ public class WarAxeWeapon implements Weapon {
     public void attack(Player player, ProjectileManager projectileManager) {
         if (player == null || !canAttack()) return;
 
-        cooldownTimer = cooldown;
+        cooldownTimer = cooldown * cooldownMultiplier;
         swingTimer = SWING_DURATION;
-        player.lockMovement(MOVEMENT_LOCK_DURATION);
+        player.lockMovement(movementLockDuration);
         parryOverlappingProjectiles(player, projectileManager);
+
+        if (shockwaveOnSwing && projectileManager != null) {
+            boolean right = player.isFacingRight();
+            float sx = right ? (player.getX() + Player.WIDTH * 0.5f) : (player.getX() - Player.WIDTH * 0.5f - 14f);
+            float sy = player.getY() + 2f;
+            int waveDmg = Math.max(1, Math.round(getDamage() * 0.7f));
+            Projectile wave = projectileManager.spawnCustom(
+                sx, sy, 14f, 20f,
+                250f, right ? 0f : 180f, 0f, 0f,
+                waveDmg, -1, false, 1, 0.9f,
+                WallBehavior.DESTROY_ON_WALL, ProjectileEffect.KNOCKBACK, ProjectileType.SHOCKWAVE,
+                true, null, null
+            );
+            if (wave != null) {
+                wave.setColor(Color.CYAN);
+            }
+        }
     }
 
     @Override
@@ -117,12 +140,12 @@ public class WarAxeWeapon implements Weapon {
         if (cleave == null || perfectBox == null) return;
 
         for (Projectile p : projectileManager.getActiveProjectiles()) {
-            if (!p.isFromPlayer() && p.canBeParried()) {
+            if (!p.isFromPlayer()) {
                 Rectangle projBox = p.getHitbox();
-                if (perfectBox.overlaps(projBox)) {
+                if (p.canBeParried() && perfectBox.overlaps(projBox)) {
                     p.perfectParry(null, PARRY_SPEED_MULT);
                     pendingParryEvents.add(new ParryEvent(p.getCenterX(), p.getCenterY(), true));
-                } else if (cleave.overlaps(projBox)) {
+                } else if ((p.canBeParried() || p.isDestructible()) && cleave.overlaps(projBox)) {
                     pendingParryEvents.add(new ParryEvent(p.getCenterX(), p.getCenterY(), false));
                     p.destroy();
                 }
@@ -140,11 +163,13 @@ public class WarAxeWeapon implements Weapon {
     public Rectangle getPerfectParryHitbox(Player player) {
         Rectangle cleave = getMeleeHitbox(player);
         if (cleave == null) return null;
+        float pw = PERFECT_PARRY_W + extraParryWindow;
+        float ph = PERFECT_PARRY_H + extraParryWindow;
         perfectParryRect.set(
-            cleave.x + (cleave.width - PERFECT_PARRY_W) / 2f,
-            cleave.y + (cleave.height - PERFECT_PARRY_H) / 2f,
-            PERFECT_PARRY_W,
-            PERFECT_PARRY_H
+            cleave.x + (cleave.width - pw) / 2f,
+            cleave.y + (cleave.height - ph) / 2f,
+            pw,
+            ph
         );
         return perfectParryRect;
     }
@@ -202,4 +227,11 @@ public class WarAxeWeapon implements Weapon {
         this.effect = (effect != null) ? effect : ProjectileEffect.KNOCKBACK;
     }
     public ProjectileEffect getEffect() { return effect; }
+    public void setShockwaveOnSwing(boolean enabled) { this.shockwaveOnSwing = enabled; }
+    public void setMovementLockDuration(float duration) { this.movementLockDuration = Math.max(0.02f, duration); }
+    public float getMovementLockDuration() { return movementLockDuration; }
+    public void setCooldownMultiplier(float mult) { this.cooldownMultiplier = Math.max(0.25f, mult); }
+    public float getCooldownMultiplier() { return cooldownMultiplier; }
+    public void setExtraParryWindow(float extraParryWindow) { this.extraParryWindow = Math.max(0f, extraParryWindow); }
+    public float getExtraParryWindow() { return extraParryWindow; }
 }

@@ -81,9 +81,9 @@ public class BossSpec {
     public static BossSpec erlangShen(Difficulty difficulty, EntitySprite sprite) {
         Difficulty d = (difficulty != null) ? difficulty : Difficulty.NORMAL;
         int hp = switch (d) {
-            case EASY -> 300;
-            case HARD -> 440;
-            default -> 360;
+            case EASY -> 480;
+            case HARD -> 760;
+            default -> 600;
         };
         int summonsPerSide = switch (d) {
             case EASY -> 1;

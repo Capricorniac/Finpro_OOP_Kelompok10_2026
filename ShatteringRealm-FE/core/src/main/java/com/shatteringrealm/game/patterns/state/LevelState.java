@@ -24,4 +24,5 @@ public interface LevelState {
     default void renderHudText(LevelContext ctx, String interactKey) {}
     default String getActiveSfxPopup() { return null; }
     default boolean fillCutsceneDialogue(String[] outSpeakerTextHint) { return false; }
+    default float[] getBossWarpPoint() { return null; }
 }

@@ -56,6 +56,10 @@ public class Player {
     private float postHitIFrameTimer = 0f;
     private float dashIFrameTimer = 0f;
     private boolean dashGrantsIFrames = true;
+    private float bleedTickTimer = 0f;
+    private int bleedTicksRemaining = 0;
+    private int bleedRemainingDamage = 0;
+    private int pendingBleedDamage = 0;
     private final Rectangle hurtboxRect = new Rectangle();
     private final Rectangle boundsRect = new Rectangle();
 
@@ -227,6 +231,20 @@ public class Player {
             }
         }
         if (weapon != null)        weapon.update(dt);
+
+        // tick bleed DOT (bypasses i-frames without granting post-hit i-frames)
+        if (bleedTicksRemaining > 0 && hp > 0) {
+            bleedTickTimer -= dt;
+            if (bleedTickTimer <= 0f) {
+                int tickDmg = Math.max(1, (int) Math.ceil((double) bleedRemainingDamage / bleedTicksRemaining));
+                tickDmg = Math.min(bleedRemainingDamage, tickDmg);
+                hp = Math.max(0, hp - tickDmg);
+                bleedRemainingDamage -= tickDmg;
+                bleedTicksRemaining--;
+                pendingBleedDamage += tickDmg;
+                bleedTickTimer += 1.0f;
+            }
+        }
 
         // carry player with moving platform
         if (grounded && standingPlatform != null) {
@@ -519,6 +537,23 @@ public class Player {
         return postHitIFrameTimer > 0f || rolling || (dashGrantsIFrames && (dashing || dashIFrameTimer > 0f));
     }
 
+    public void applyBleed(float maxHpFraction, float durationSeconds) {
+        if (hp <= 0 || maxHpFraction <= 0f) return;
+        int total = Math.max(1, Math.round(maxHp * maxHpFraction));
+        int ticks = Math.max(1, Math.round(durationSeconds));
+        this.bleedRemainingDamage = total;
+        this.bleedTicksRemaining = ticks;
+        this.bleedTickTimer = Math.max(0.1f, durationSeconds / ticks);
+    }
+
+    public boolean isBleeding() { return bleedTicksRemaining > 0 && bleedRemainingDamage > 0; }
+    public int getBleedRemainingDamage() { return bleedRemainingDamage; }
+    public int consumePendingBleedDamage() {
+        int dmg = pendingBleedDamage;
+        pendingBleedDamage = 0;
+        return dmg;
+    }
+
     public int takeDamage(int amount) {
         if (amount <= 0 || hp <= 0 || isInvulnerable()) {
             return 0;
@@ -543,6 +578,18 @@ public class Player {
 
     public float getX() { return x + WIDTH / 2f; }
     public float getY() { return y; }
+
+    public void teleportTo(float targetX, float targetY) {
+        this.x = targetX - WIDTH / 2f;
+        this.y = targetY;
+        this.vx = 0f;
+        this.vy = 0f;
+        this.dashing = false;
+        this.rolling = false;
+        this.wallSliding = false;
+        this.wallJumpLockTimer = 0f;
+        this.movementLockTimer = 0f;
+    }
     public float getVy() { return vy; }
     public int getHp() { return hp; }
     public int getMaxHp() { return maxHp; }

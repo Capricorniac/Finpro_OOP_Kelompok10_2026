@@ -473,6 +473,9 @@ public class ErlangShenBoss extends CombatTarget {
         return spec.getMeleeDamage();
     }
 
+    @Override
+    public boolean countsAsEnemyKill() { return true; }
+
     public int getRequiredPhase2Attacks() {
         return spec.getPhase2AttacksPerCycle();
     }
