@@ -90,6 +90,7 @@ public class PlagueDoctorBoss extends CombatTarget {
     private int centerBurstsDone = 0;
     private float burstTimer = 0f;
     private float punishTimer = 0f;
+    private float castAnimTimer = 0f;
 
     private final List<PlagueMinion> pendingMinions = new ArrayList<>();
     private final List<PlagueSigil> pendingSigils = new ArrayList<>();
@@ -149,6 +150,14 @@ public class PlagueDoctorBoss extends CombatTarget {
         }
     }
 
+    @Override
+    public void update(float dt) {
+        super.update(dt);
+        if (castAnimTimer > 0f) {
+            castAnimTimer = Math.max(0f, castAnimTimer - dt);
+        }
+    }
+
     public void updateBoss(float dt, Player player, ProjectileManager pm, List<DoctorShadow> activeShadows) {
         if (!active || bossState == BossState.IDLE || bossState == BossState.DEFEATED) return;
 
@@ -203,6 +212,7 @@ public class PlagueDoctorBoss extends CombatTarget {
     }
 
     private void executeOuterAttack(int attackKind, Player player, ProjectileManager pm) {
+        castAnimTimer = 0.42f;
         float tx = (player != null) ? player.getX() : (arenaMinX + arenaMaxX) * 0.5f;
         float ty = (player != null) ? (player.getY() + Player.HEIGHT * 0.5f) : (floorY + 20f);
 
@@ -291,6 +301,7 @@ public class PlagueDoctorBoss extends CombatTarget {
 
     private void fireGeometricBurst(ProjectileManager pm) {
         if (pm == null) return;
+        castAnimTimer = 0.35f;
         GeometricPattern[] patterns = GeometricPattern.values();
         GeometricPattern pattern = patterns[rng.nextInt(patterns.length)];
         float baseRotDeg = rng.nextFloat() * 360f;
@@ -479,13 +490,43 @@ public class PlagueDoctorBoss extends CombatTarget {
     @Override
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region;
+        if (bossState == BossState.CENTER_PUNISH) {
+            region = entitySprite.resolveVariantAnimated("_punish", 2, stateTime, 4.5f);
+        } else if (bossState == BossState.CENTER_BURST) {
+            region = entitySprite.resolveVariantAnimated("_burst", 2, stateTime, 7.5f);
+        } else if (castAnimTimer > 0f) {
+            region = entitySprite.resolveVariantAnimated("_cast", 2, stateTime, 8f);
+        } else {
+            region = entitySprite.resolveAnimated(stateTime, 4f);
+        }
+        if (region == null) {
+            region = entitySprite.resolveAnimated(stateTime, 4f);
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        float drawX = facingRight ? dx : (dx + width);
-        float drawW = facingRight ? width : -width;
-        batch.draw(region, drawX, y, drawW, height);
+        boolean floating = bossState == BossState.CENTER_BURST
+            || currentSpot == AnchorSpot.FLOAT_LEFT
+            || currentSpot == AnchorSpot.FLOAT_RIGHT;
+        float hoverBob = floating ? (float) Math.sin(stateTime * 4.2f) * 3f : 0f;
+        float drawW = 66f;
+        float drawH = 66f;
+        float centerX = dx + width * 0.5f;
+        float drawX = facingRight ? (centerX - drawW * 0.5f) : (centerX + drawW * 0.5f);
+        float flipW = facingRight ? drawW : -drawW;
+        float drawY = y - 2f + hoverBob;
+
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.45f, 0.45f, 1f);
+        } else if (bossState == BossState.CENTER_PUNISH) {
+            float gPulse = 0.92f + 0.08f * (float) Math.sin(stateTime * 8f);
+            batch.setColor(1f, gPulse, 0.62f, 1f);
+        } else if (phase2) {
+            batch.setColor(1f, 0.80f, 1f, 1f);
+        }
+        batch.draw(region, drawX, drawY, flipW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

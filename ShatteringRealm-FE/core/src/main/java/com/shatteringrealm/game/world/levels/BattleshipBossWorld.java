@@ -1,10 +1,12 @@
 package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.entities.EntitySprite;
 import com.shatteringrealm.game.entities.bosses.BossPart;
 import com.shatteringrealm.game.entities.bosses.BossPart.AttackPattern;
 import com.shatteringrealm.game.entities.enemies.Enemy;
@@ -27,7 +29,7 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Level 1 — Giga Land Battleship (Dark Intro Hallway, Procedurally Randomized
+ * Level 2 — Giga Land Battleship (Dark Intro Hallway, Procedurally Randomized
  * 760-unit Modules, Hydraulic Jump Pads, Chief Engineer Gatekeeper, Top Deck
  * Mortar Rain, Captain Cutscene, and Zoomed-Out 9-Turret Boss Arena).
  */
@@ -73,9 +75,9 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     private static final String[] CAPTAIN_MONOLOGUE = {
-        "[Placeholder] Well, well... a stowaway crawled all the way out of my ship's belly.",
-        "[Placeholder] Look around you! You're standing on the deck of the Iron Sovereign.",
-        "[Placeholder] Raise ALL batteries! Let's see how you dance in a storm of iron!"
+        "Well, well... a stowaway crawled all the way out of my ship's belly.",
+        "Look around you! You're standing on the deck of the Iron Sovereign.",
+        "Raise ALL batteries! Let's see how you dance in a storm of iron!"
     };
 
     private final List<BossPart> turrets = new ArrayList<>();
@@ -95,6 +97,7 @@ public class BattleshipBossWorld extends GameWorld {
     // Boss arena, cutscene & death sequence state
     private boolean bossArenaLocked = false;
     private boolean exitPortalActive = false;
+    private float exitPortalAnimTimer = 0f;
     private final Rectangle exitPortalBounds;
     private BossPhase bossPhase = BossPhase.NOT_STARTED;
     private int monologueIndex = 0;
@@ -143,6 +146,9 @@ public class BattleshipBossWorld extends GameWorld {
     public void update(float dt) {
         super.update(dt);
         bgAnimTime += dt;
+        if (exitPortalActive) {
+            exitPortalAnimTimer += dt;
+        }
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -154,15 +160,32 @@ public class BattleshipBossWorld extends GameWorld {
     }
 
     public void addHazard(TimedHazard hazard) {
-        if (hazard != null) hazards.add(hazard);
+        if (hazard != null) {
+            if (hazard.getType() == TimedHazard.HazardType.BEAM_BARRIER) {
+                hazard.setSpriteIfNone(EntitySprite.ofStrip("textures/hazards/laser_grid.png", 4));
+            } else {
+                hazard.setSpriteIfNone(EntitySprite.ofStrip("textures/hazards/steam_vent.png", 4));
+            }
+            hazards.add(hazard);
+        }
     }
 
     public void addJumpPad(JumpPad jumpPad) {
-        if (jumpPad != null) jumpPads.add(jumpPad);
+        if (jumpPad != null) {
+            jumpPad.setSpriteIfNone(EntitySprite.ofStrip("textures/props/deck_jump_pad.png", 3));
+            jumpPads.add(jumpPad);
+        }
     }
 
     public void addBarrelOrCrate(DestructibleProp item) {
-        if (item != null) combatTargets.add(item);
+        if (item != null) {
+            if (item.getPropType() == DestructibleProp.PropType.SUPPLY_DROP) {
+                item.setSpriteIfNone(EntitySprite.ofStrip("textures/props/ordnance_crate.png", 3));
+            } else {
+                item.setSpriteIfNone(EntitySprite.ofStrip("textures/props/explosive_barrel.png", 3));
+            }
+            combatTargets.add(item);
+        }
     }
 
     public void addEnemy(Enemy enemy) {
@@ -198,7 +221,7 @@ public class BattleshipBossWorld extends GameWorld {
             storyStage = 1;
             return new StoryEvent(
                 "PLAYER",
-                "[Placeholder] Where did that portal drop me? It's pitch black down here...",
+                "Where did that portal drop me? It's pitch black down here...",
                 null, 0f, 0f
             );
         }
@@ -206,7 +229,7 @@ public class BattleshipBossWorld extends GameWorld {
             storyStage = 2;
             return new StoryEvent(
                 "PLAYER",
-                "[Placeholder] Wait—the floor is shaking! What was that sound?!",
+                "Wait—the floor is shaking! What was that sound?!",
                 "BWOOOOOOOOOOOM!!", 1.0f, 4.5f
             );
         }
@@ -214,7 +237,7 @@ public class BattleshipBossWorld extends GameWorld {
             storyStage = 3;
             return new StoryEvent(
                 "PLAYER",
-                "[Placeholder] That massive horn... I'm trapped inside the belly of a giant ship!",
+                "That massive horn... I'm trapped inside the belly of a giant ship!",
                 "BRRRRRRROOOOOOOM!!", 1.15f, 5.2f
             );
         }
@@ -222,7 +245,7 @@ public class BattleshipBossWorld extends GameWorld {
             storyStage = 4;
             return new StoryEvent(
                 "PLAYER",
-                "[Placeholder] Engine heat ahead... I need to climb all the way up to the deck.",
+                "Engine heat ahead... I need to climb all the way up to the deck.",
                 null, 0f, 0f
             );
         }
@@ -250,7 +273,10 @@ public class BattleshipBossWorld extends GameWorld {
             float offset = (runtimeRng.nextFloat() * 2f - 1f) * 38f;
             float strikeX = Math.max(layout.topDeckStartX + 80f,
                 Math.min(layout.bossArenaMinX - 80f, player.getX() + offset));
-            deckStrikes.add(new FallingStrikeHazard(strikeX, DECK_TOP_Y));
+            deckStrikes.add(new FallingStrikeHazard(
+                strikeX, DECK_TOP_Y, 32f, 22,
+                EntitySprite.ofStrip("textures/hazards/mortar_shell.png", 3)
+            ));
 
             artilleryTimer = switch (difficulty) {
                 case EASY -> 5.2f;
@@ -493,7 +519,7 @@ public class BattleshipBossWorld extends GameWorld {
         if (exitPortalActive) {
             AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
             TextureRegion frame = (portalAnim != null)
-                ? portalAnim.getOpeningAndLoopFrame(bgAnimTime, 9)
+                ? portalAnim.getOpeningAndLoopFrame(exitPortalAnimTimer, 9)
                 : null;
             if (frame != null) {
                 float drawW = 64f;
@@ -542,6 +568,155 @@ public class BattleshipBossWorld extends GameWorld {
         }
         for (FallingStrikeHazard strike : deckStrikes) {
             strike.renderDebug(sr);
+        }
+    }
+
+    @Override
+    protected Texture getFloorTileTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_SHIP_FLOOR, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_SHIP_FLOOR);
+        }
+        return super.getFloorTileTexture();
+    }
+
+    @Override
+    protected Texture getOneWayPlatformTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_SHIP_CATWALK, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_SHIP_CATWALK);
+        }
+        return super.getOneWayPlatformTexture();
+    }
+
+    @Override
+    protected Texture getWallTileTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_SHIP_WALL, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_SHIP_WALL);
+        }
+        return super.getWallTileTexture();
+    }
+
+    @Override
+    protected TextureRegion[] getMovingPlatformFrames() {
+        return AssetsManager.getInstance().getStripFrames(AssetsManager.TEX_SHIP_LIFT, 2);
+    }
+
+    @Override
+    protected Color getFloorRimColor() {
+        return new Color(0.42f, 0.48f, 0.58f, 1f);
+    }
+
+    @Override
+    protected Color getOneWayRimColor() {
+        return new Color(0.85f, 0.72f, 0.20f, 1f);
+    }
+
+    @Override
+    protected Color getWallRimColor() {
+        return new Color(0.32f, 0.36f, 0.44f, 1f);
+    }
+
+    @Override
+    public void renderBackground(ShapeRenderer sr, SpriteBatch batch, float camX, float camY, float viewW, float viewH) {
+        AssetsManager assets = AssetsManager.getInstance();
+        Texture skyTex = (batch != null && assets.isLoaded(AssetsManager.TEX_SHIP_SKY_BG, Texture.class))
+            ? assets.getTexture(AssetsManager.TEX_SHIP_SKY_BG)
+            : null;
+        TextureRegion ribTex = (batch != null) ? assets.getSingleRegion(AssetsManager.TEX_SHIP_HULL_RIB) : null;
+        TextureRegion[] reactorFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_SHIP_REACTOR, 4) : null;
+        TextureRegion[] lampFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_SHIP_LAMP, 4) : null;
+        TextureRegion[] beaconFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_SHIP_BEACON, 4) : null;
+        TextureRegion[] smokeFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_SHIP_SMOKE, 4) : null;
+
+        float hallEnd = layout.introHallwayEndX;
+        float bellyWidth = layout.upperHangarEndX;
+
+        // Layer 1: Dark Interior Hallway, Hull Compartments & Base Steel Plates
+        sr.begin(ShapeRenderer.ShapeType.Filled);
+        if (skyTex == null) {
+            sr.setColor(0.24f, 0.34f, 0.48f, 1f);
+            sr.rect(0f, DECK_Y, worldWidth, worldHeight - DECK_Y);
+            sr.setColor(0.32f, 0.44f, 0.60f, 1f);
+            sr.rect(0f, DECK_Y + 95f, worldWidth, worldHeight - (DECK_Y + 95f));
+            sr.setColor(0.45f, 0.54f, 0.68f, 1f);
+            for (float cx = Math.max(0f, layout.topDeckStartX - 300f); cx < worldWidth; cx += 260f) {
+                sr.rect(cx, DECK_Y + 145f, 120f, 18f);
+                sr.rect(cx + 45f, DECK_Y + 162f, 75f, 14f);
+            }
+        }
+        // Dark Intro Hallway backdrop
+        sr.setColor(0.03f, 0.035f, 0.055f, 1f);
+        sr.rect(0f, 0f, hallEnd, DECK_Y);
+        // Main battleship interior hull
+        sr.setColor(0.11f, 0.12f, 0.16f, 1f);
+        sr.rect(hallEnd, 0f, bellyWidth - hallEnd, DECK_Y);
+        // Exterior armored hull below top deck
+        sr.setColor(0.16f, 0.18f, 0.23f, 1f);
+        sr.rect(bellyWidth, 0f, worldWidth - bellyWidth, DECK_Y);
+        sr.end();
+
+        // Layer 2: Textured Stormy Parallax Sky + Animated Interior/Deck Machinery
+        if (batch != null && (skyTex != null || ribTex != null || reactorFrames != null || lampFrames != null || smokeFrames != null)) {
+            batch.begin();
+            if (skyTex != null) {
+                float drawW = viewW * 1.55f;
+                float drawH = Math.max(viewH * 1.55f, worldHeight - DECK_Y + 60f);
+                float left = camX - drawW * 0.5f;
+                float bottom = DECK_Y;
+                float parallaxOffset = (camX * 0.18f) / 960f;
+                float uSpan = drawW / 960f;
+                batch.setColor(Color.WHITE);
+                batch.draw(skyTex, left, bottom, drawW, drawH,
+                    parallaxOffset, 1f, parallaxOffset + uSpan, 0f);
+            }
+
+            // Rising industrial smokestack plumes on Top Deck & Boss Arena
+            if (smokeFrames != null && smokeFrames.length > 0) {
+                for (float sx = layout.topDeckStartX + 420f; sx < layout.bossArenaMinX; sx += 640f) {
+                    int sIdx = Math.floorMod((int) (bgAnimTime * 6f + sx * 0.02f), smokeFrames.length);
+                    batch.draw(smokeFrames[sIdx], sx, DECK_TOP_Y, 44f, 180f);
+                }
+                int bIdx1 = Math.floorMod((int) (bgAnimTime * 6f), smokeFrames.length);
+                int bIdx2 = Math.floorMod((int) (bgAnimTime * 6f + 2f), smokeFrames.length);
+                batch.draw(smokeFrames[bIdx1], layout.bossArenaMinX + 95f, DECK_TOP_Y, 46f, 210f);
+                batch.draw(smokeFrames[bIdx2], layout.bossArenaMinX + 510f, DECK_TOP_Y, 46f, 210f);
+            }
+
+            // Flickering caged hallway lamps in Dark Sub-Belly Corridor
+            if (lampFrames != null && lampFrames.length > 0) {
+                for (float lx = 180f; lx < hallEnd - 80f; lx += 260f) {
+                    int lIdx = Math.floorMod((int) (bgAnimTime * 5f + lx * 0.03f), lampFrames.length);
+                    batch.draw(lampFrames[lIdx], lx - 16f, 92f, 32f, 68f);
+                }
+            }
+
+            // Structural hull girder ribs, pulsing engine reactor cores & hangar beacons
+            for (float rx = hallEnd + 80f; rx < bellyWidth - 40f; rx += 140f) {
+                if (ribTex != null) {
+                    batch.draw(ribTex, rx - 4f, 14f, 22f, 214f);
+                    if (rx >= layout.lowerBellyEndX + 20f) {
+                        batch.draw(ribTex, rx - 4f, 242f, 22f, 186f);
+                    }
+                }
+                if (rx < layout.lowerBellyEndX - 180f && reactorFrames != null && reactorFrames.length > 0) {
+                    int rIdx = Math.floorMod((int) (bgAnimTime * 5f + rx * 0.02f), reactorFrames.length);
+                    batch.draw(reactorFrames[rIdx], rx + 26f, 46f, 24f, 32f);
+                }
+                if (rx >= layout.lowerBellyEndX + 20f && beaconFrames != null && beaconFrames.length > 0 && ((int) rx % 280 == 0)) {
+                    int kIdx = Math.floorMod((int) (bgAnimTime * 6f + rx * 0.02f), beaconFrames.length);
+                    batch.draw(beaconFrames[kIdx], rx + 26f, 242f, 16f, 24f);
+                }
+            }
+
+            // Exterior hull support girders below Top Deck
+            if (ribTex != null) {
+                for (float ax = bellyWidth + 60f; ax < worldWidth; ax += 180f) {
+                    batch.draw(ribTex, ax, 0f, 26f, DECK_Y);
+                }
+            }
+            batch.end();
         }
     }
 

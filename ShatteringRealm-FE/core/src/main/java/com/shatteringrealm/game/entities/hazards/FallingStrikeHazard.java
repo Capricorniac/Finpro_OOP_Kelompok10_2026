@@ -87,11 +87,11 @@ public class FallingStrikeHazard {
 
     public void renderSprite(SpriteBatch batch) {
         if (batch == null || state != State.FALLING) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region = entitySprite.resolveAnimated(timer, 12f);
         if (region == null) return;
 
-        float w = spec.getProjectileWidth();
-        float h = spec.getProjectileHeight();
+        float w = spec.getProjectileWidth() * 1.4f;
+        float h = spec.getProjectileHeight() * 1.4f;
         batch.draw(region, targetX - w * 0.5f, projectileY, w, h);
     }
 

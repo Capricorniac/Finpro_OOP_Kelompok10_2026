@@ -3,6 +3,7 @@ package com.shatteringrealm.game.world;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.CombatTarget;
 import com.shatteringrealm.game.entities.HealthOrb;
@@ -34,6 +35,7 @@ public class GameWorld {
     protected final List<JumpPad> jumpPads = new ArrayList<>();
     protected final List<HealthOrb> healthOrbs = new ArrayList<>();
     protected final List<Enemy> enemies = new ArrayList<>();
+    protected float worldAnimTime = 0f;
 
     public GameWorld() {
         worldWidth = 1200f;
@@ -49,6 +51,7 @@ public class GameWorld {
     }
 
     public void update(float dt) {
+        worldAnimTime += dt;
         for (Platform p : platforms) {
             p.update(dt);
         }
@@ -90,48 +93,106 @@ public class GameWorld {
         return false;
     }
 
+    protected Texture getFloorTileTexture() {
+        return useStoneTilePlatforms() ? AssetsManager.getInstance().getStoneTileTexture() : null;
+    }
+
+    protected Texture getOneWayPlatformTexture() {
+        return getFloorTileTexture();
+    }
+
+    protected Texture getWallTileTexture() {
+        return getFloorTileTexture();
+    }
+
+    protected TextureRegion[] getMovingPlatformFrames() {
+        return null;
+    }
+
+    protected Color getFloorRimColor() {
+        return new Color(0.45f, 0.48f, 0.56f, 1f);
+    }
+
+    protected Color getOneWayRimColor() {
+        return new Color(0.62f, 0.72f, 0.85f, 1f);
+    }
+
+    protected Color getWallRimColor() {
+        return new Color(0.45f, 0.48f, 0.56f, 1f);
+    }
+
     public void render(ShapeRenderer sr) {
         render(sr, null);
     }
 
     public void render(ShapeRenderer sr, SpriteBatch batch) {
-        Texture stoneTex = (batch != null && useStoneTilePlatforms())
-            ? AssetsManager.getInstance().getStoneTileTexture()
-            : null;
+        Texture floorTex = (batch != null) ? getFloorTileTexture() : null;
+        Texture oneWayTex = (batch != null) ? getOneWayPlatformTexture() : null;
+        Texture wallTex = (batch != null) ? getWallTileTexture() : null;
+        TextureRegion[] movingFrames = (batch != null) ? getMovingPlatformFrames() : null;
 
-        if (stoneTex != null) {
-            float tileSize = 24f;
+        if (floorTex != null || oneWayTex != null || wallTex != null) {
             batch.begin();
             for (Platform p : platforms) {
-                if (p instanceof MovingPlatform) {
+                if (p instanceof MovingPlatform && movingFrames != null && movingFrames.length > 0) {
+                    int mIdx = Math.floorMod((int) (worldAnimTime * 8f), movingFrames.length);
+                    batch.setColor(Color.WHITE);
+                    batch.draw(movingFrames[mIdx], p.x, p.y - 5f, p.width, p.height + 5f);
+                    continue;
+                }
+                boolean isWall = !p.oneWay && p.height > PLATFORM_HEIGHT + 2f && p.width < 120f;
+                Texture tex = p.oneWay ? oneWayTex : (isWall ? wallTex : floorTex);
+                if (tex == null) tex = floorTex != null ? floorTex : (oneWayTex != null ? oneWayTex : wallTex);
+                if (tex == null) continue;
+
+                boolean customBeam = (tex != AssetsManager.getInstance().getStoneTileTexture());
+                if (customBeam) {
+                    batch.setColor(Color.WHITE);
+                } else if (p instanceof MovingPlatform) {
                     batch.setColor(0.75f, 0.80f, 0.88f, 1f);
                 } else if (p.oneWay) {
                     batch.setColor(0.80f, 0.88f, 1.0f, 1f);
-                } else if (p.height > PLATFORM_HEIGHT + 2f && p.width < 120f) {
+                } else if (isWall) {
                     batch.setColor(0.74f, 0.72f, 0.84f, 1f);
                 } else {
                     batch.setColor(0.86f, 0.88f, 0.94f, 1f);
                 }
-                float u = p.x / tileSize;
-                float u2 = (p.x + p.width) / tileSize;
-                float v = (p.y + p.height) / tileSize;
-                float v2 = p.y / tileSize;
-                batch.draw(stoneTex, p.x, p.y, p.width, p.height, u, v, u2, v2);
+
+                float tileW = customBeam ? Math.max(16f, tex.getWidth()) : 24f;
+                float tileH = customBeam ? Math.max(12f, tex.getHeight()) : 24f;
+                float u = p.x / tileW;
+                float u2 = (p.x + p.width) / tileW;
+                float v;
+                float v2;
+                if (p.oneWay && customBeam) {
+                    v = 0f;
+                    v2 = 1f;
+                } else {
+                    v = p.height / tileH;
+                    v2 = 0f;
+                }
+                batch.draw(tex, p.x, p.y, p.width, p.height, u, v, u2, v2);
             }
             batch.setColor(Color.WHITE);
             batch.end();
 
-            // Subtle stone rim highlight on platform top edges
+            // Subtle rim highlight on platform top edges
+            Color floorRim = getFloorRimColor();
+            Color oneWayRim = getOneWayRimColor();
+            Color wallRim = getWallRimColor();
             sr.begin(ShapeRenderer.ShapeType.Filled);
             for (Platform p : platforms) {
                 if (p instanceof MovingPlatform) {
                     sr.setColor(0.92f, 0.74f, 0.22f, 1f);
                     sr.rect(p.x, p.y + p.height - 2.5f, p.width, 2.5f);
                 } else if (p.oneWay) {
-                    sr.setColor(0.62f, 0.72f, 0.85f, 1f);
+                    sr.setColor(oneWayRim);
+                    sr.rect(p.x, p.y + p.height - 1.5f, p.width, 1.5f);
+                } else if (p.height > PLATFORM_HEIGHT + 2f && p.width < 120f) {
+                    sr.setColor(wallRim);
                     sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
                 } else {
-                    sr.setColor(0.45f, 0.48f, 0.56f, 1f);
+                    sr.setColor(floorRim);
                     sr.rect(p.x, p.y + p.height - 2f, p.width, 2f);
                 }
             }
@@ -191,6 +252,11 @@ public class GameWorld {
         for (JumpPad pad : jumpPads) {
             if (pad.hasSprite()) {
                 pad.renderSprite(batch);
+            }
+        }
+        for (HealthOrb orb : healthOrbs) {
+            if (orb.isActive() && orb.hasSprite()) {
+                orb.renderSprite(batch);
             }
         }
         for (CombatTarget target : combatTargets) {

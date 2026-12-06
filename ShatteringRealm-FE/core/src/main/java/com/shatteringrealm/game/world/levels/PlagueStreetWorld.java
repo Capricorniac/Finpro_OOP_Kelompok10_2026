@@ -1,6 +1,7 @@
 package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -47,6 +48,7 @@ public class PlagueStreetWorld extends GameWorld {
 
     private boolean bossArenaLocked = false;
     private boolean exitPortalActive = false;
+    private float exitPortalAnimTimer = 0f;
     private float bgTime = 0f;
 
     public PlagueStreetWorld(Difficulty difficulty) {
@@ -71,7 +73,7 @@ public class PlagueStreetWorld extends GameWorld {
 
         // zone 1: cobblestone street (rooftops, gallows balconies, infected villagers & plague cultists)
         EnemySpec infectedVillager = EnemyType.MELEE_BRUISER.toSpec()
-            .withSpriteKey("textures/enemies/infected_villager.png")
+            .withSprite(EntitySprite.ofStrip("textures/enemies/infected_villager.png", 4))
             .withName("Infected Villager")
             .withMaxHp(48)
             .withMoveSpeed(88f)
@@ -80,21 +82,21 @@ public class PlagueStreetWorld extends GameWorld {
             .withBodyColor(new Color(0.42f, 0.50f, 0.36f, 1f));
 
         EnemySpec plagueAcolyte = EnemyType.SPREAD_SHOOTER.toSpec()
-            .withSpriteKey("textures/enemies/plague_cultist.png")
+            .withSprite(EntitySprite.ofStrip("textures/enemies/plague_cultist.png", 4))
             .withName("Plague Cultist")
             .withMaxHp(60)
             .withAttackDamage(16)
             .withBodyColor(new Color(0.24f, 0.34f, 0.28f, 1f));
 
         EnemySpec carrionWisp = EnemyType.RING_DRONE.toSpec()
-            .withSpriteKey("textures/enemies/carrion_wisp.png")
+            .withSprite(EntitySprite.ofStrip("textures/enemies/carrion_wisp.png", 4))
             .withName("Carrion Miasma")
             .withMaxHp(50)
             .withAttackDamage(14)
             .withBodyColor(new Color(0.55f, 0.78f, 0.30f, 1f));
 
         EnemySpec plagueBrute = EnemyType.HEAVY_BOMBARDIER.toSpec()
-            .withSpriteKey("textures/enemies/plague_brute.png")
+            .withSprite(EntitySprite.ofStrip("textures/enemies/plague_brute.png", 4))
             .withName("Plague Apothecary")
             .withMaxHp(120)
             .withAttackDamage(22)
@@ -116,25 +118,25 @@ public class PlagueStreetWorld extends GameWorld {
         addEnemy(EnemyFactory.createEnemy(infectedVillager, 1560f, FLOOR_Y, 1440f, 1740f));
         addEnemy(EnemyFactory.createEnemy(carrionWisp, 1660f, 138f, 1520f, 1790f));
 
-        TimedHazardSpec miasmaVent = TimedHazardSpec.jetEmitter(EntitySprite.ofKey("textures/hazards/miasma_vent.png"))
+        TimedHazardSpec miasmaVent = TimedHazardSpec.jetEmitter(EntitySprite.ofStrip("textures/hazards/miasma_vent.png", 4))
             .withSize(26f, 68f)
             .withDamage(18)
             .withAccentColor(Color.LIME);
         hazards.add(new TimedHazard(miasmaVent, 660f, FLOOR_Y, 0.0f));
         hazards.add(new TimedHazard(miasmaVent, 1040f, FLOOR_Y, 1.3f));
 
-        DestructiblePropSpec plagueCask = DestructiblePropSpec.explosive(EntitySprite.ofKey("textures/props/plague_cask.png"))
+        DestructiblePropSpec plagueCask = DestructiblePropSpec.explosive(EntitySprite.ofStrip("textures/props/plague_cask.png", 3))
             .withName("Alchemical Cask")
             .withBlast(76f, 60)
             .withBodyColor(new Color(0.32f, 0.56f, 0.28f, 1f));
-        DestructiblePropSpec tonicChest = DestructiblePropSpec.supplyDrop(EntitySprite.ofKey("textures/props/apothecary_chest.png"))
+        DestructiblePropSpec tonicChest = DestructiblePropSpec.supplyDrop(EntitySprite.ofStrip("textures/props/apothecary_chest.png", 3))
             .withName("Apothecary Chest")
             .withHealAmount(35);
         combatTargets.add(new DestructibleProp(plagueCask, 490f, FLOOR_Y));
         combatTargets.add(new DestructibleProp(plagueCask, 1380f, FLOOR_Y));
         combatTargets.add(new DestructibleProp(tonicChest, 1760f, FLOOR_Y));
 
-        jumpPads.add(new JumpPad(1080f, FLOOR_Y, 26f, 8f, 470f, EntitySprite.ofKey("textures/props/cobble_spring.png")));
+        jumpPads.add(new JumpPad(1080f, FLOOR_Y, 26f, 8f, 470f, EntitySprite.ofStrip("textures/props/cobble_spring.png", 3)));
 
         // zone 2: cathedral square arena for The Doctor (side platforms reach FLOAT_LEFT/FLOAT_RIGHT)
         platforms.add(new Platform(BOSS_ARENA_MIN_X + 55f, 64f, 105f, 10f, true));
@@ -142,11 +144,11 @@ public class PlagueStreetWorld extends GameWorld {
         platforms.add(new Platform(BOSS_ARENA_MIN_X + 245f, 106f, 150f, 10f, true));
 
         PlagueDoctorSpec doctorSpec = PlagueDoctorSpec.theDoctor(
-            this.difficulty, EntitySprite.ofKey("textures/bosses/plague_doctor.png")
+            this.difficulty, EntitySprite.ofStrip("textures/bosses/plague_doctor.png", 2)
         ).withMinionSprites(
-            EntitySprite.ofKey("textures/bosses/doctor_shadow.png"),
-            EntitySprite.ofKey("textures/bosses/infected_dragon.png"),
-            EntitySprite.ofKey("textures/enemies/infected_villager.png")
+            EntitySprite.ofStrip("textures/bosses/doctor_shadow.png", 2),
+            EntitySprite.ofStrip("textures/bosses/infected_dragon.png", 4),
+            EntitySprite.ofStrip("textures/enemies/infected_villager.png", 4)
         );
         this.boss = new PlagueDoctorBoss(doctorSpec, FLOOR_Y, BOSS_ARENA_MIN_X, BOSS_ARENA_MAX_X);
         combatTargets.add(this.boss);
@@ -163,6 +165,9 @@ public class PlagueStreetWorld extends GameWorld {
     public void update(float dt) {
         super.update(dt);
         bgTime += dt;
+        if (exitPortalActive) {
+            exitPortalAnimTimer += dt;
+        }
     }
 
     public void updateEncounter(float dt, Player player, ProjectileManager pm) {
@@ -235,13 +240,55 @@ public class PlagueStreetWorld extends GameWorld {
     }
 
     @Override
+    protected Texture getFloorTileTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_PLAGUE_COBBLE, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_PLAGUE_COBBLE);
+        }
+        return super.getFloorTileTexture();
+    }
+
+    @Override
+    protected Texture getOneWayPlatformTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_PLAGUE_BALCONY, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_PLAGUE_BALCONY);
+        }
+        return super.getOneWayPlatformTexture();
+    }
+
+    @Override
+    protected Texture getWallTileTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_PLAGUE_WALL, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_PLAGUE_WALL);
+        }
+        return super.getWallTileTexture();
+    }
+
+    @Override
+    protected Color getFloorRimColor() {
+        return new Color(0.36f, 0.48f, 0.38f, 1f);
+    }
+
+    @Override
+    protected Color getOneWayRimColor() {
+        return new Color(0.52f, 0.56f, 0.64f, 1f);
+    }
+
+    @Override
+    protected Color getWallRimColor() {
+        return new Color(0.42f, 0.44f, 0.52f, 1f);
+    }
+
+    @Override
     protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         super.renderWorldDetails(sr);
         if (!exitPortalActive) return;
 
         AnimatedGif portalAnim = (batch != null) ? AssetsManager.getInstance().getPortalAnimation() : null;
         TextureRegion frame = (portalAnim != null)
-            ? portalAnim.getOpeningAndLoopFrame(bgTime, 9)
+            ? portalAnim.getOpeningAndLoopFrame(exitPortalAnimTimer, 9)
             : null;
         if (frame != null) {
             float drawW = 64f;
@@ -271,6 +318,17 @@ public class PlagueStreetWorld extends GameWorld {
     }
 
     @Override
+    public void renderSprites(SpriteBatch batch) {
+        super.renderSprites(batch);
+        if (batch == null) return;
+        for (PlagueSigil sigil : sigils) {
+            if (sigil.hasSprite()) {
+                sigil.renderSprite(batch);
+            }
+        }
+    }
+
+    @Override
     public void renderTelegraphs(ShapeRenderer sr) {
         super.renderTelegraphs(sr);
         for (PlagueMinion m : minions) {
@@ -279,6 +337,64 @@ public class PlagueStreetWorld extends GameWorld {
         for (PlagueSigil sigil : sigils) {
             sigil.renderDebug(sr);
         }
+    }
+
+    @Override
+    public void renderBackground(ShapeRenderer sr, SpriteBatch batch, float camX, float camY, float viewW, float viewH) {
+        AssetsManager assets = AssetsManager.getInstance();
+        Texture skyTex = (batch != null && assets.isLoaded(AssetsManager.TEX_PLAGUE_SKY_BG, Texture.class))
+            ? assets.getTexture(AssetsManager.TEX_PLAGUE_SKY_BG)
+            : null;
+        TextureRegion houseTex = (batch != null) ? assets.getSingleRegion(AssetsManager.TEX_PLAGUE_HOUSE) : null;
+        TextureRegion[] lampFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_PLAGUE_LAMP, 4) : null;
+        TextureRegion[] wispFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_MIASMA_WISP, 4) : null;
+
+        if (batch != null && (skyTex != null || houseTex != null || lampFrames != null)) {
+            batch.begin();
+            if (skyTex != null) {
+                // Seamless horizontal parallax sized generously so boss zoom-out (1.28x) stays edge-to-edge
+                float drawW = viewW * 1.45f;
+                float drawH = viewH * 1.45f;
+                float left = camX - drawW * 0.5f;
+                float bottom = Math.max(0f, camY - drawH * 0.5f);
+                float parallaxOffset = (camX * 0.14f) / 960f;
+                float uSpan = drawW / 960f;
+                batch.setColor(0.92f, 0.94f, 0.96f, 1f);
+                batch.draw(skyTex, left, bottom, drawW, drawH,
+                    parallaxOffset, 1f, parallaxOffset + uSpan, 0f);
+                batch.setColor(Color.WHITE);
+            }
+
+            // Gothic half-timbered street townhouses & flickering streetlamps
+            for (float sx = 90f; sx < worldWidth - 100f; sx += 250f) {
+                if (houseTex != null) {
+                    batch.setColor(0.78f, 0.78f, 0.85f, 1f);
+                    batch.draw(houseTex, sx, FLOOR_Y, 80f, 120f);
+                    batch.setColor(Color.WHITE);
+                }
+                if (lampFrames != null && lampFrames.length > 0) {
+                    int lIdx = Math.floorMod((int) (bgTime * 5f + sx * 0.04f), lampFrames.length);
+                    batch.draw(lampFrames[lIdx], sx + 98f, FLOOR_Y, 18f, 54f);
+                }
+            }
+
+            // Low creeping green ground miasma fog wisps around vents & Cathedral Square
+            if (wispFrames != null && wispFrames.length > 0) {
+                float[] wispXs = { 340f, 650f, 1030f, 1410f, 1850f, BOSS_ARENA_MIN_X + 75f, BOSS_ARENA_MAX_X - 85f };
+                for (float wx : wispXs) {
+                    int wIdx = Math.floorMod((int) (bgTime * 5f + wx * 0.05f), wispFrames.length);
+                    batch.setColor(0.85f, 1f, 0.82f, 0.68f);
+                    batch.draw(wispFrames[wIdx], wx, FLOOR_Y + 1f, 22f, 40f);
+                }
+                batch.setColor(Color.WHITE);
+            }
+            batch.end();
+            if (skyTex != null) {
+                return;
+            }
+        }
+
+        renderBackground(sr, camX, camY, viewW, viewH);
     }
 
     @Override

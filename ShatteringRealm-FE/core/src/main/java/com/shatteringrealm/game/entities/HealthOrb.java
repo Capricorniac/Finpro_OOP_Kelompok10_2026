@@ -1,8 +1,11 @@
 package com.shatteringrealm.game.entities;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.managers.AssetsManager;
 
 /**
  * Collectible emerald health orb dropped by destructible Ordnance Crates.
@@ -46,8 +49,24 @@ public class HealthOrb {
         active = false;
     }
 
+    public boolean hasSprite() {
+        return AssetsManager.getInstance().getStripFrames(AssetsManager.TEX_HEALTH_ORB, 4) != null;
+    }
+
+    public void renderSprite(SpriteBatch batch) {
+        if (!active || batch == null) return;
+        TextureRegion[] frames = AssetsManager.getInstance().getStripFrames(AssetsManager.TEX_HEALTH_ORB, 4);
+        if (frames == null || frames.length == 0) return;
+
+        int idx = ((int) (timer * 8f)) % frames.length;
+        float drawSize = 14f;
+        float drawX = x + (SIZE - drawSize) * 0.5f;
+        float drawY = y + (SIZE - drawSize) * 0.5f;
+        batch.draw(frames[idx], drawX, drawY, drawSize, drawSize);
+    }
+
     public void renderDebug(ShapeRenderer sr) {
-        if (!active || sr == null) return;
+        if (!active || sr == null || hasSprite()) return;
         sr.setColor(new Color(0.20f, 0.90f, 0.45f, 1f));
         sr.rect(x, y, SIZE, SIZE);
         sr.setColor(Color.WHITE);

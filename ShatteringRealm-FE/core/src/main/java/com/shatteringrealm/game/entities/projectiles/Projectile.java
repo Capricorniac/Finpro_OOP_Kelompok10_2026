@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.GameObject;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.patterns.projectile.HomingMovementStrategy;
 import com.shatteringrealm.game.patterns.projectile.ProjectileMovementStrategy;
 import com.shatteringrealm.game.world.GameWorld;
@@ -442,21 +443,45 @@ public class Projectile extends GameObject {
         if (!active || batch == null) return;
 
         TextureRegion frame = getCurrentFrame();
+        if (frame == null) {
+            frame = AssetsManager.getInstance().getProjectileRegion(type);
+        }
         if (frame == null) return;
 
+        float drawW = width;
+        float drawH = height;
+        if (type == ProjectileType.BULLET || type == ProjectileType.MAGIC_PARTICLE) {
+            drawW = Math.max(width, 8f);
+            drawH = Math.max(height, 8f);
+        }
+
+        Color tint = Color.WHITE;
+        if (reflected) {
+            tint = Color.GOLD;
+        } else if (type == ProjectileType.SHOCKWAVE && color != null && !color.equals(type.getColor())) {
+            tint = color;
+        } else if (type == ProjectileType.MAGIC_PARTICLE && color != null && !color.equals(type.getColor())) {
+            tint = color;
+        }
+
+        batch.setColor(tint);
         batch.draw(
             frame,
-            x, y,
-            width / 2f, height / 2f,
-            width, height,
+            x + (width - drawW) * 0.5f, y + (height - drawH) * 0.5f,
+            drawW / 2f, drawH / 2f,
+            drawW, drawH,
             1f, 1f,
             angle
         );
+        batch.setColor(Color.WHITE);
     }
 
     @Override
     public void renderDebug(ShapeRenderer sr) {
         if (!active || sr == null) return;
+        if (getCurrentFrame() != null || AssetsManager.getInstance().getProjectileRegion(type) != null) {
+            return;
+        }
 
         Color drawColor = (color != null) ? color : Color.WHITE;
         float cx = getCenterX();

@@ -1,7 +1,10 @@
 package com.shatteringrealm.game.entities;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.shatteringrealm.game.managers.AssetsManager;
 
 /**
  * Infinite-HP training dummy placed in the Training Room to test
@@ -15,8 +18,27 @@ public class TrainingDummy extends CombatTarget {
     }
 
     @Override
+    public boolean hasSprite() {
+        return AssetsManager.getInstance().getSingleRegion(AssetsManager.TEX_TRAINING_DUMMY) != null;
+    }
+
+    @Override
+    public void renderSprite(SpriteBatch batch) {
+        if (!active || batch == null) return;
+        TextureRegion region = AssetsManager.getInstance().getSingleRegion(AssetsManager.TEX_TRAINING_DUMMY);
+        if (region == null) return;
+
+        float dx = x + getShakeOffsetX();
+        float drawW = 24f;
+        float drawH = 36f;
+        batch.setColor(hitFlashTimer > 0f ? new Color(1f, 0.55f, 0.55f, 1f) : Color.WHITE);
+        batch.draw(region, dx + (width - drawW) * 0.5f, y, drawW, drawH);
+        batch.setColor(Color.WHITE);
+    }
+
+    @Override
     public void renderDebug(ShapeRenderer sr) {
-        if (!active || sr == null) return;
+        if (!active || sr == null || hasSprite()) return;
 
         float dx = x + getShakeOffsetX();
         boolean flash = hitFlashTimer > 0f;

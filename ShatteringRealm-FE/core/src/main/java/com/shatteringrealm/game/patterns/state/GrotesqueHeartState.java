@@ -8,6 +8,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.bosses.HeartBoss;
 import com.shatteringrealm.game.entities.hazards.FallingStrikeHazard;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
@@ -36,6 +37,18 @@ public class GrotesqueHeartState implements LevelState {
     @Override
     public GameWorld getWorld() {
         return heartWorld;
+    }
+
+    @Override
+    public String getDesiredMusicTrack() {
+        if (heartWorld == null || !heartWorld.isBossArenaLocked()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        HeartBoss boss = heartWorld.getBoss();
+        if (boss == null || boss.isDefeated()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        return boss.isPhase2() ? AssetsManager.MUSIC_PHASE3 : AssetsManager.MUSIC_PHASE2;
     }
 
     @Override
@@ -144,7 +157,7 @@ public class GrotesqueHeartState implements LevelState {
 
     @Override
     public String getRunInfoText(GameSettings settings) {
-        return "   |   Level 4   |   " + settings.getDifficulty().getDisplayName();
+        return "  -  Level 4  -  " + settings.getDifficulty().getDisplayName();
     }
 
     @Override

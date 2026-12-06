@@ -2,6 +2,7 @@ package com.shatteringrealm.game.patterns.state;
 
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
 
@@ -10,6 +11,7 @@ public interface LevelState {
     GameWorld createWorld();
     GameWorld getWorld();
 
+    default String getDesiredMusicTrack() { return AssetsManager.MUSIC_PHASE1; }
     default boolean handleCutsceneInput(LevelContext ctx) { return false; }
     default void onInteract(LevelContext ctx) {}
     default boolean updateCutscene(LevelContext ctx, float dt) { return false; }

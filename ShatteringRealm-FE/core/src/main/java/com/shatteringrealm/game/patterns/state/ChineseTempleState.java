@@ -10,6 +10,7 @@ import com.shatteringrealm.game.entities.bosses.ErlangShenBoss;
 import com.shatteringrealm.game.entities.bosses.ShadowClone;
 import com.shatteringrealm.game.entities.hazards.FallingStrikeHazard;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
@@ -39,6 +40,23 @@ public class ChineseTempleState implements LevelState {
     @Override
     public GameWorld getWorld() {
         return templeWorld;
+    }
+
+    @Override
+    public String getDesiredMusicTrack() {
+        if (templeWorld == null || !templeWorld.isBossArenaLocked()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        ErlangShenBoss boss = templeWorld.getBoss();
+        if (boss == null || boss.isDefeated()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        ErlangShenBoss.Phase phase = boss.getPhase();
+        if (phase == ErlangShenBoss.Phase.PHASE_2_INVULNERABLE
+            || phase == ErlangShenBoss.Phase.PHASE_2_VULNERABLE) {
+            return AssetsManager.MUSIC_PHASE3;
+        }
+        return AssetsManager.MUSIC_PHASE2;
     }
 
     @Override
@@ -195,7 +213,7 @@ public class ChineseTempleState implements LevelState {
 
     @Override
     public String getRunInfoText(GameSettings settings) {
-        return "   |   Level 1   |   " + settings.getDifficulty().getDisplayName();
+        return "  -  Level 1  -  " + settings.getDifficulty().getDisplayName();
     }
 
     @Override

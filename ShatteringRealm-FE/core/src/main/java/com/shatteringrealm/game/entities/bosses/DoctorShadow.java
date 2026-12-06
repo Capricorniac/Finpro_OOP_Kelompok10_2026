@@ -31,6 +31,7 @@ public class DoctorShadow extends CombatTarget {
     private final float arenaMaxX;
     private final float floorY;
     private PlagueDoctorBoss.AnchorSpot anchorSpot;
+    private float castAnimTimer = 0f;
 
     public DoctorShadow(EntitySprite sprite, PlagueDoctorBoss.AnchorSpot spot,
                         float arenaMinX, float arenaMaxX, float floorY, float width, float height) {
@@ -46,6 +47,14 @@ public class DoctorShadow extends CombatTarget {
         this.floorY = floorY;
     }
 
+    @Override
+    public void update(float dt) {
+        super.update(dt);
+        if (castAnimTimer > 0f) {
+            castAnimTimer = Math.max(0f, castAnimTimer - dt);
+        }
+    }
+
     public void moveToSpot(PlagueDoctorBoss.AnchorSpot spot) {
         if (spot == null) return;
         this.anchorSpot = spot;
@@ -58,6 +67,7 @@ public class DoctorShadow extends CombatTarget {
                                   ProjectileManager pm, List<PlagueMinion> outMinions,
                                   List<PlagueSigil> outSigils, PlagueDoctorSpec spec, Random rng) {
         if (!active) return;
+        castAnimTimer = 0.40f;
 
         float tx = (player != null) ? player.getX() : (arenaMinX + arenaMaxX) * 0.5f;
         float ty = (player != null) ? (player.getY() + Player.HEIGHT * 0.5f) : (floorY + 20f);
@@ -135,14 +145,27 @@ public class DoctorShadow extends CombatTarget {
     @Override
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region = (castAnimTimer > 0f)
+            ? entitySprite.resolveVariantAnimated("_cast", 2, stateTime, 8f)
+            : entitySprite.resolveAnimated(stateTime, 4f);
+        if (region == null) {
+            region = entitySprite.resolveAnimated(stateTime, 4f);
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        float drawX = facingRight ? dx : (dx + width);
-        float drawW = facingRight ? width : -width;
-        batch.setColor(0.75f, 0.70f, 1.0f, 0.45f);
-        batch.draw(region, drawX, y, drawW, height);
+        boolean floating = anchorSpot == PlagueDoctorBoss.AnchorSpot.FLOAT_LEFT
+            || anchorSpot == PlagueDoctorBoss.AnchorSpot.FLOAT_RIGHT;
+        float hoverBob = floating ? (float) Math.sin(stateTime * 4.6f) * 3f : 0f;
+        float drawW = 64f;
+        float drawH = 64f;
+        float centerX = dx + width * 0.5f;
+        float drawX = facingRight ? (centerX - drawW * 0.5f) : (centerX + drawW * 0.5f);
+        float flipW = facingRight ? drawW : -drawW;
+        float drawY = y - 2f + hoverBob;
+        float alpha = 0.60f + 0.08f * (float) Math.sin(stateTime * 6f);
+        batch.setColor(0.86f, 0.72f, 1.0f, alpha);
+        batch.draw(region, drawX, drawY, flipW, drawH);
         batch.setColor(Color.WHITE);
     }
 

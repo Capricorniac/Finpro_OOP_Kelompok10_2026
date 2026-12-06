@@ -278,38 +278,39 @@ public class BowWeapon implements Weapon {
 
     @Override
     public void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
-        TextureRegion bowTex = AssetsManager.getInstance().getWeaponRegion(WeaponType.BOW);
-        if (batch == null || bowTex == null || player == null) {
-            renderDebug(sr, player);
-            return;
-        }
-
+        if (player == null) return;
+        AssetsManager assets = AssetsManager.getInstance();
         boolean facingRight = player.isFacingRight();
-        float h = 21f;
-        float aspect = (float) bowTex.getRegionWidth() / Math.max(1f, bowTex.getRegionHeight());
-        float w = Math.max(11f, h * aspect);
-        float originX = w / 2f;
-        float originY = h / 2f;
 
-        float recoil = isAttacking() ? (facingRight ? -2f : 2f) : 0f;
-        float centerX = player.getX() + (facingRight ? 6.5f : -6.5f) + recoil;
-        float centerY = player.getY() + Player.HEIGHT * 0.50f;
-        // Native bow.jpg curves left "( |", so flip horizontally when facing right "| )".
-        float scaleX = facingRight ? -1f : 1f;
-        float scaleY = isAttacking() ? 1.08f : 1f;
+        if (!assets.hasIntegratedPlayerSprites(WeaponType.BOW)) {
+            TextureRegion bowTex = assets.getWeaponRegion(WeaponType.BOW);
+            if (batch != null && bowTex != null) {
+                float h = 21f;
+                float aspect = (float) bowTex.getRegionWidth() / Math.max(1f, bowTex.getRegionHeight());
+                float w = Math.max(11f, h * aspect);
+                float originX = w / 2f;
+                float originY = h / 2f;
 
-        batch.begin();
-        batch.setColor(isAttacking() ? new Color(1f, 0.96f, 0.72f, 1f) : Color.WHITE);
-        batch.draw(
-            bowTex,
-            centerX - originX, centerY - originY,
-            originX, originY,
-            w, h,
-            scaleX, scaleY,
-            0f
-        );
-        batch.setColor(Color.WHITE);
-        batch.end();
+                float recoil = isAttacking() ? (facingRight ? -2f : 2f) : 0f;
+                float centerX = player.getX() + (facingRight ? 6.5f : -6.5f) + recoil;
+                float centerY = player.getY() + Player.HEIGHT * 0.50f;
+                float scaleX = facingRight ? -1f : 1f;
+                float scaleY = isAttacking() ? 1.08f : 1f;
+
+                batch.begin();
+                batch.setColor(isAttacking() ? new Color(1f, 0.96f, 0.72f, 1f) : Color.WHITE);
+                batch.draw(
+                    bowTex,
+                    centerX - originX, centerY - originY,
+                    originX, originY,
+                    w, h,
+                    scaleX, scaleY,
+                    0f
+                );
+                batch.setColor(Color.WHITE);
+                batch.end();
+            }
+        }
 
         if (charging && sr != null) {
             sr.begin(ShapeRenderer.ShapeType.Filled);
@@ -321,26 +322,15 @@ public class BowWeapon implements Weapon {
     @Override
     public void renderDebug(ShapeRenderer sr, Player player) {
         if (sr == null || player == null) return;
-        boolean right = player.isFacingRight();
-        float bowX = right ? player.getX() + Player.WIDTH * 0.5f : player.getX() - Player.WIDTH * 0.5f - 3f;
-        float bowY = player.getY() + Player.HEIGHT * 0.4f;
-
-        sr.begin(ShapeRenderer.ShapeType.Filled);
-        if (empowered) {
-            sr.setColor(Color.CYAN);
-        } else if (isFullyCharged() || drawFlashTimer > 0f) {
-            sr.setColor(Color.GOLD);
-        } else if (charging) {
-            sr.setColor(Color.LIGHT_GRAY);
-        } else {
-            sr.setColor(new Color(0.65f, 0.45f, 0.25f, 1f));
-        }
-        sr.rect(bowX, bowY, 3f, 14f);
-
         if (charging) {
-            renderChargeOverlay(sr, player, right);
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+            renderChargeOverlay(sr, player, player.isFacingRight());
+            sr.end();
         }
-        sr.end();
+    }
+
+    public boolean isReleaseFlashActive() {
+        return drawFlashTimer > 0f;
     }
 
     private void renderChargeOverlay(ShapeRenderer sr, Player player, boolean right) {

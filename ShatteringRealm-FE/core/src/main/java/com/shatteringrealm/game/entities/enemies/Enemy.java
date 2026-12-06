@@ -26,6 +26,7 @@ public class Enemy extends CombatTarget {
     private final float baseHoverY;
 
     private float attackTimer;
+    private float attackAnimTimer = 0f;
     private float telegraphTimer = 0f;
     private float meleeActiveTimer = 0f;
     private float aimAngleDeg = 180f;
@@ -88,6 +89,9 @@ public class Enemy extends CombatTarget {
         if (attackTimer > 0f) {
             attackTimer = Math.max(0f, attackTimer - dt);
         }
+        if (attackAnimTimer > 0f) {
+            attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
+        }
 
         switch (type) {
             case SPREAD_SHOOTER -> updateSpreadShooter(dt, dxToPlayer, dyToPlayer, inAggro, pm);
@@ -119,6 +123,7 @@ public class Enemy extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.50f, 0.09f, 0.95f, 1.10f
                 );
+                attackAnimTimer = 0.30f;
             }
         }
     }
@@ -146,6 +151,7 @@ public class Enemy extends CombatTarget {
             AudioManager.getInstance().playSoundThrottled(
                 AssetsManager.SFX_ENEMY_SHOOT, 0.45f, 0.09f, 1.05f, 1.20f
             );
+            attackAnimTimer = 0.34f;
         }
     }
 
@@ -184,6 +190,7 @@ public class Enemy extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.60f, 0.09f, 0.78f, 0.90f
                 );
+                attackAnimTimer = 0.32f;
             }
         }
     }
@@ -206,6 +213,7 @@ public class Enemy extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.72f, 0.08f, 1.15f, 1.30f
                 );
+                attackAnimTimer = 0.28f;
                 attackTimer = spec.getAttackCooldown();
             }
             return;
@@ -226,6 +234,9 @@ public class Enemy extends CombatTarget {
             facingRight = dx >= 0f;
             float dir = facingRight ? 1f : -1f;
             x = Math.max(minX, Math.min(maxX - width, x + dir * speed * dt));
+            if (dist < 72f) {
+                attackAnimTimer = 0.20f;
+            }
             if (dist < 22f) {
                 detonate(pm);
             }
@@ -358,22 +369,6 @@ public class Enemy extends CombatTarget {
             float sy = getCenterY();
             sr.line(sx, sy, sx + (float) Math.cos(rad) * 360f, sy + (float) Math.sin(rad) * 360f);
             sr.end();
-        } else if (type == EnemyType.MELEE_BRUISER) {
-            if (telegraphTimer > 0f) {
-                sr.begin(ShapeRenderer.ShapeType.Line);
-                sr.setColor(Color.ORANGE);
-                float reach = 24f;
-                float sx = facingRight ? (x + width) : (x - reach);
-                sr.rect(sx, y + 2f, reach, height - 4f);
-                sr.end();
-            } else if (meleeActiveTimer > 0f) {
-                sr.begin(ShapeRenderer.ShapeType.Filled);
-                sr.setColor(Color.RED);
-                float reach = 24f;
-                float sx = facingRight ? (x + width) : (x - reach);
-                sr.rect(sx, y + 2f, reach, height - 4f);
-                sr.end();
-            }
         }
     }
 
@@ -383,14 +378,45 @@ public class Enemy extends CombatTarget {
 
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region = null;
+        if (meleeActiveTimer > 0f) {
+            region = entitySprite.resolveVariant("_attack", 2, 1);
+        } else if (telegraphTimer > 0f) {
+            region = entitySprite.resolveVariant("_attack", 2, 0);
+        } else if (attackAnimTimer > 0f) {
+            region = entitySprite.resolveVariant("_attack", 2, attackAnimTimer > 0.16f ? 0 : 1);
+        }
+        if (region == null) {
+            float fps = (type == EnemyType.RING_DRONE) ? 6f : 7f;
+            region = entitySprite.resolveAnimated(stateTime, fps);
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        batch.setColor(hitFlashTimer > 0f ? Color.WHITE : Color.WHITE);
-        float drawX = facingRight ? dx : (dx + width);
-        float drawW = facingRight ? width : -width;
-        batch.draw(region, drawX, y, drawW, height);
+        boolean hovering = (type == EnemyType.RING_DRONE || type == EnemyType.SPREAD_SHOOTER);
+        float bobY = hovering
+            ? (float) Math.sin(stateTime * 4.5f) * 1.4f
+            : (float) Math.abs(Math.sin(stateTime * 7.5f)) * 1.0f;
+
+        float drawH = height * 1.25f;
+        float aspect = (float) region.getRegionWidth() / Math.max(1f, region.getRegionHeight());
+        float drawW = drawH * aspect;
+        float centerX = dx + width * 0.5f;
+
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.42f, 0.42f, 1f);
+        } else if (type == EnemyType.MELEE_BRUISER && telegraphTimer > 0f) {
+            batch.setColor(1f, 0.88f, 0.65f, 1f);
+        } else if (elite) {
+            batch.setColor(1f, 0.94f, 0.72f, 1f);
+        } else {
+            batch.setColor(Color.WHITE);
+        }
+        float drawX = facingRight ? (centerX - drawW * 0.5f) : (centerX + drawW * 0.5f);
+        float flipW = facingRight ? drawW : -drawW;
+        float drawY = hovering ? (y + (height - drawH) * 0.5f + bobY) : (y - 1.5f + bobY);
+        batch.draw(region, drawX, drawY, flipW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

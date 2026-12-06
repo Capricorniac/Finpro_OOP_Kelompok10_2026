@@ -1,7 +1,10 @@
 package com.shatteringrealm.game.entities.bosses;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.shatteringrealm.game.managers.AssetsManager;
 
 // delayed arcane sigil conjured by The Doctor or a shadow
 public class PlagueSigil {
@@ -44,8 +47,47 @@ public class PlagueSigil {
         return detonated && !detonationPending;
     }
 
+    public boolean hasSprite() {
+        return AssetsManager.getInstance().getStripFrames(AssetsManager.TEX_PLAGUE_SIGIL, 4) != null;
+    }
+
+    public void renderSprite(SpriteBatch batch) {
+        if (batch == null || detonated) return;
+        TextureRegion[] frames = AssetsManager.getInstance().getStripFrames(AssetsManager.TEX_PLAGUE_SIGIL, 4);
+        if (frames == null || frames.length == 0) return;
+
+        int fIdx = Math.floorMod((int) (elapsed * 10f), frames.length);
+        TextureRegion frame = frames[fIdx];
+
+        float ratio = Math.max(0f, Math.min(1f, elapsed / delay));
+        boolean urgent = ratio >= 0.7f;
+        boolean blink = !urgent || ((int) (elapsed * 18f)) % 2 == 0;
+
+        if (spawnsShadowOnHit) {
+            if (urgent && !blink) {
+                batch.setColor(1f, 0.35f, 0.30f, 0.95f);
+            } else {
+                batch.setColor(0.58f, 1f, 0.35f, 0.86f);
+            }
+        } else {
+            batch.setColor(0.78f, 0.45f, 1f, 0.80f);
+        }
+
+        float size = radius * 2.15f;
+        float half = size * 0.5f;
+        batch.draw(frame, cx - half, cy - half, half, half, size, size, 1f, 1f, elapsed * 75f);
+
+        float innerScale = Math.max(0.20f, 1f - ratio);
+        float innerSize = size * innerScale;
+        float innerHalf = innerSize * 0.5f;
+        batch.draw(frame, cx - innerHalf, cy - innerHalf, innerHalf, innerHalf,
+            innerSize, innerSize, 1f, 1f, -elapsed * 130f);
+
+        batch.setColor(Color.WHITE);
+    }
+
     public void renderDebug(ShapeRenderer sr) {
-        if (sr == null || detonated) return;
+        if (sr == null || detonated || hasSprite()) return;
 
         float ratio = Math.max(0f, Math.min(1f, elapsed / delay));
         boolean urgent = ratio >= 0.7f;

@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.shatteringrealm.game.ShatteringRealmGame;
 import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.weapons.WeaponType;
 
@@ -66,6 +67,7 @@ public class TitleScreen extends ScreenAdapter {
     private Texture stoneTileTexture;
     private TextureRegion warAxeEmblem;
     private TextureRegion bowEmblem;
+    private TextureRegion dualBladesEmblem;
     private final GlyphLayout layout = new GlyphLayout();
 
     private MenuState state = MenuState.MAIN;
@@ -105,6 +107,7 @@ public class TitleScreen extends ScreenAdapter {
             stoneTileTexture = assets.getStoneTileTexture();
             warAxeEmblem = assets.getWeaponRegion(WeaponType.WAR_AXE);
             bowEmblem = assets.getWeaponRegion(WeaponType.BOW);
+            dualBladesEmblem = assets.getWeaponRegion(WeaponType.DUAL_BLADES);
         }
 
         if (titleFont == null || headerFont == null || menuFont == null || bodyFont == null) {
@@ -211,9 +214,16 @@ public class TitleScreen extends ScreenAdapter {
 
         switch (state) {
             case MAIN -> {
-                if (up) mainIndex = (mainIndex - 1 + MAIN_OPTIONS.length) % MAIN_OPTIONS.length;
-                if (down) mainIndex = (mainIndex + 1) % MAIN_OPTIONS.length;
+                if (up) {
+                    mainIndex = (mainIndex - 1 + MAIN_OPTIONS.length) % MAIN_OPTIONS.length;
+                    playMenuTick(1.0f);
+                }
+                if (down) {
+                    mainIndex = (mainIndex + 1) % MAIN_OPTIONS.length;
+                    playMenuTick(0.95f);
+                }
                 if (confirm) {
+                    playMenuTick(1.18f);
                     switch (mainIndex) {
                         case 0 -> {
                             game.setScreen(new GameScreen(game, GameScreen.LevelType.TRAINING_ROOM, null));
@@ -230,19 +240,26 @@ public class TitleScreen extends ScreenAdapter {
                 }
             }
             case SETTINGS -> {
-                if (up) settingsIndex = (settingsIndex - 1 + SETTINGS_OPTIONS.length) % SETTINGS_OPTIONS.length;
-                if (down) settingsIndex = (settingsIndex + 1) % SETTINGS_OPTIONS.length;
+                if (up) {
+                    settingsIndex = (settingsIndex - 1 + SETTINGS_OPTIONS.length) % SETTINGS_OPTIONS.length;
+                    playMenuTick(1.0f);
+                }
+                if (down) {
+                    settingsIndex = (settingsIndex + 1) % SETTINGS_OPTIONS.length;
+                    playMenuTick(0.95f);
+                }
 
                 GameSettings settings = GameSettings.getInstance();
                 if (settingsIndex == 0) {
-                    if (left) settings.setAudioVolume(settings.getAudioVolume() - 0.05f);
-                    if (right) settings.setAudioVolume(settings.getAudioVolume() + 0.05f);
+                    if (left) { settings.setAudioVolume(settings.getAudioVolume() - 0.05f); playMenuTick(0.90f); }
+                    if (right) { settings.setAudioVolume(settings.getAudioVolume() + 0.05f); playMenuTick(1.10f); }
                 } else if (settingsIndex == 1) {
-                    if (left) settings.setBrightness(settings.getBrightness() - 0.05f);
-                    if (right) settings.setBrightness(settings.getBrightness() + 0.05f);
+                    if (left) { settings.setBrightness(settings.getBrightness() - 0.05f); playMenuTick(0.90f); }
+                    if (right) { settings.setBrightness(settings.getBrightness() + 0.05f); playMenuTick(1.10f); }
                 }
 
                 if (confirm) {
+                    playMenuTick(1.18f);
                     if (settingsIndex == 2) {
                         controlsIndex = 0;
                         state = MenuState.CONTROLS;
@@ -250,13 +267,21 @@ public class TitleScreen extends ScreenAdapter {
                         state = MenuState.MAIN;
                     }
                 } else if (back) {
+                    playMenuTick(0.85f);
                     state = MenuState.MAIN;
                 }
             }
             case CONTROLS -> {
-                if (up) controlsIndex = (controlsIndex - 1 + CONTROL_LABELS.length) % CONTROL_LABELS.length;
-                if (down) controlsIndex = (controlsIndex + 1) % CONTROL_LABELS.length;
+                if (up) {
+                    controlsIndex = (controlsIndex - 1 + CONTROL_LABELS.length) % CONTROL_LABELS.length;
+                    playMenuTick(1.0f);
+                }
+                if (down) {
+                    controlsIndex = (controlsIndex + 1) % CONTROL_LABELS.length;
+                    playMenuTick(0.95f);
+                }
                 if (confirm) {
+                    playMenuTick(1.18f);
                     if (controlsIndex < 8) {
                         waitingForKey = true;
                         pendingControlSlot = controlsIndex;
@@ -267,16 +292,22 @@ public class TitleScreen extends ScreenAdapter {
                         state = MenuState.SETTINGS;
                     }
                 } else if (back) {
+                    playMenuTick(0.85f);
                     state = MenuState.SETTINGS;
                 }
             }
             case HELP -> {
                 if (back || confirm) {
+                    playMenuTick(0.85f);
                     state = MenuState.MAIN;
                 }
             }
         }
         return false;
+    }
+
+    private void playMenuTick(float pitch) {
+        AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.55f, pitch, 0f);
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -347,7 +378,7 @@ public class TitleScreen extends ScreenAdapter {
             drawCenteredText(menuFont, label, UI_WIDTH / 2f, textY, 1.0f, selected ? Color.GOLD : Color.WHITE);
         }
 
-        drawCenteredText(bodyFont, "W/S or Arrows: Navigate   |   ENTER / SPACE: Select",
+        drawCenteredText(bodyFont, "W/S or Arrows: Navigate  -  ENTER / SPACE: Select",
             UI_WIDTH / 2f, 44f, 0.95f, Color.LIGHT_GRAY);
         batch.end();
     }
@@ -397,7 +428,7 @@ public class TitleScreen extends ScreenAdapter {
         drawCenteredText(menuFont, backText, UI_WIDTH / 2f, boxY + 92f, 1.0f,
             settingsIndex == 3 ? Color.GOLD : Color.WHITE);
 
-        drawCenteredText(bodyFont, "LEFT / RIGHT: Adjust Bars   |   ENTER: Open   |   ESC: Back",
+        drawCenteredText(bodyFont, "LEFT / RIGHT: Adjust Bars  -  ENTER: Open  -  ESC: Back",
             UI_WIDTH / 2f, boxY + 34f, 0.90f, Color.GRAY);
         batch.end();
     }
@@ -440,29 +471,76 @@ public class TitleScreen extends ScreenAdapter {
             }
         }
 
-        drawCenteredText(bodyFont, "ENTER: Rebind Key   |   ESC: Cancel / Back",
+        drawCenteredText(bodyFont, "ENTER: Rebind Key  -  ESC: Cancel / Back",
             UI_WIDTH / 2f, boxY + 32f, 0.90f, Color.GRAY);
         batch.end();
     }
 
     private void renderHelpPanel() {
-        float boxW = 860f;
-        float boxH = 520f;
+        float boxW = 900f;
+        float boxH = 540f;
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
 
         drawFramedBox(boxX, boxY, boxW, boxH, false);
 
-        // Blank inner frame reserved for the full Help asset image
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         shapeRenderer.setColor(0.32f, 0.36f, 0.48f, 1f);
-        shapeRenderer.rect(boxX + 42f, boxY + 70f, boxW - 84f, boxH - 150f);
+        shapeRenderer.rect(boxX + 36f, boxY + 68f, boxW - 72f, boxH - 146f);
+        shapeRenderer.line(boxX + 36f, boxY + 236f, boxX + boxW - 36f, boxY + 236f);
         shapeRenderer.end();
 
+        GameSettings s = GameSettings.getInstance();
+        String moveKeys = Input.Keys.toString(s.getKeyLeft()) + " / " + Input.Keys.toString(s.getKeyRight());
+        String jumpKey = Input.Keys.toString(s.getKeyJump());
+        String dashKey = Input.Keys.toString(s.getKeyDash());
+        String rollKey = Input.Keys.toString(s.getKeyRoll());
+        String atkKey = Input.Keys.toString(s.getKeyAttack());
+        String intKey = Input.Keys.toString(s.getKeyInteract());
+
         batch.begin();
-        drawCenteredText(headerFont, "Help", UI_WIDTH / 2f, boxY + boxH - 28f, 0.95f, Color.GOLD);
-        drawCenteredText(menuFont, "[ Help Guide Image Placeholder ]",
-            UI_WIDTH / 2f, UI_HEIGHT / 2f + 12f, 1.0f, new Color(0.55f, 0.60f, 0.72f, 1f));
+        drawCenteredText(headerFont, "Adventurer's Guide", UI_WIDTH / 2f, boxY + boxH - 26f, 0.95f, Color.GOLD);
+
+        float leftX = boxX + 58f;
+        float rightX = boxX + 470f;
+        float topY = boxY + boxH - 102f;
+
+        drawLeftText(menuFont, "Controls", leftX, topY, 0.88f, Color.GOLD);
+        drawLeftText(bodyFont, "Move: " + moveKeys + "  -  Jump / Wall Jump: " + jumpKey, leftX, topY - 34f, 0.92f, Color.WHITE);
+        drawLeftText(bodyFont, "Dash: " + dashKey + "  -  Roll (i-frames): " + rollKey, leftX, topY - 62f, 0.92f, Color.WHITE);
+        drawLeftText(bodyFont, "Attack: " + atkKey + "  -  Interact: " + intKey + "  -  Drop: Ctrl+Down", leftX, topY - 90f, 0.92f, Color.WHITE);
+
+        drawLeftText(menuFont, "Realms & Survival", rightX, topY, 0.88f, Color.GOLD);
+        drawLeftText(bodyFont, "1. Equip a weapon & enter the portal in Training Room.", rightX, topY - 34f, 0.90f, Color.WHITE);
+        drawLeftText(bodyFont, "2. Battle across 4 Realms (Temple, Battleship, Plague, Heart).", rightX, topY - 62f, 0.90f, Color.WHITE);
+        drawLeftText(bodyFont, "3. Parry bright shots & claim weapon blessings after each boss!", rightX, topY - 90f, 0.90f, Color.CYAN);
+
+        drawCenteredText(menuFont, "Arsenal", UI_WIDTH / 2f, boxY + 216f, 0.88f, Color.GOLD);
+
+        float colW = (boxW - 96f) / 3f;
+        float baseRowY = boxY + 130f;
+
+        if (dualBladesEmblem != null) {
+            batch.draw(dualBladesEmblem, boxX + 48f + colW * 0.5f - 22f, baseRowY + 14f, 44f, 44f);
+        }
+        drawCenteredText(bodyFont, "Dual Blades", boxX + 48f + colW * 0.5f, baseRowY + 6f, 0.95f, Color.CYAN);
+        drawCenteredText(bodyFont, "3-hit combo + fast slash parry", boxX + 48f + colW * 0.5f, baseRowY - 20f, 0.82f, Color.LIGHT_GRAY);
+
+        if (warAxeEmblem != null) {
+            batch.draw(warAxeEmblem, boxX + 48f + colW * 1.5f - 22f, baseRowY + 14f, 44f, 44f);
+        }
+        drawCenteredText(bodyFont, "War Axe", boxX + 48f + colW * 1.5f, baseRowY + 6f, 0.95f, Color.CORAL);
+        drawCenteredText(bodyFont, "Heavy cleave + Perfect Parry!", boxX + 48f + colW * 1.5f, baseRowY - 20f, 0.82f, Color.LIGHT_GRAY);
+
+        if (bowEmblem != null) {
+            float bw = 34f;
+            float bh = 44f;
+            float bx = boxX + 48f + colW * 2.5f - bw * 0.5f;
+            batch.draw(bowEmblem, bx, baseRowY + 14f, bw * 0.5f, bh * 0.5f, bw, bh, -1f, 1f, 0f);
+        }
+        drawCenteredText(bodyFont, "Bow & Arrows", boxX + 48f + colW * 2.5f, baseRowY + 6f, 0.95f, Color.GOLD);
+        drawCenteredText(bodyFont, "Arcing bolts & charged shots", boxX + 48f + colW * 2.5f, baseRowY - 20f, 0.82f, Color.LIGHT_GRAY);
+
         drawCenteredText(bodyFont, "Press ESC or ENTER to return",
             UI_WIDTH / 2f, boxY + 38f, 0.95f, Color.GRAY);
         batch.end();

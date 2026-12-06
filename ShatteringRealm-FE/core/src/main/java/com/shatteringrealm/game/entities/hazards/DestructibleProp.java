@@ -17,7 +17,7 @@ public class DestructibleProp extends CombatTarget {
 
     private final DestructiblePropSpec spec;
     private final PropType propType;
-    private final EntitySprite entitySprite;
+    private EntitySprite entitySprite;
     private boolean pendingExplosion = false;
     private boolean pendingDropOrb = false;
 
@@ -75,17 +75,32 @@ public class DestructibleProp extends CombatTarget {
     public DestructiblePropSpec getSpec() { return spec; }
     public EntitySprite getEntitySprite() { return entitySprite; }
 
+    public void setSpriteIfNone(EntitySprite sprite) {
+        if ((entitySprite == null || entitySprite.getSpriteKey() == null) && sprite != null) {
+            this.entitySprite = sprite;
+        }
+    }
+
     public boolean hasSprite() {
         return entitySprite != null && entitySprite.hasSprite();
     }
 
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region = entitySprite.resolveAnimated(stateTime, 5f);
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        batch.draw(region, dx, y, width, height);
+        float drawW = width + 4f;
+        float drawH = height + 4f;
+        float drawX = dx + (width - drawW) * 0.5f;
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.45f, 0.45f, 1f);
+        } else {
+            batch.setColor(Color.WHITE);
+        }
+        batch.draw(region, drawX, y, drawW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

@@ -507,21 +507,7 @@ public class ErlangShenBoss extends CombatTarget {
     public void renderTelegraphs(ShapeRenderer sr) {
         if (!active || sr == null || phase != Phase.PHASE_1) return;
 
-        if (p1Action == P1Action.MELEE_TELEGRAPH) {
-            sr.begin(ShapeRenderer.ShapeType.Line);
-            sr.setColor(Color.ORANGE);
-            float reach = 32f;
-            float sx = facingRight ? (x + width) : (x - reach);
-            sr.rect(sx, y + 4f, reach, height - 8f);
-            sr.end();
-        } else if (p1Action == P1Action.MELEE_STRIKE) {
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            sr.setColor(Color.RED);
-            float reach = 32f;
-            float sx = facingRight ? (x + width) : (x - reach);
-            sr.rect(sx, y + 4f, reach, height - 8f);
-            sr.end();
-        } else if (p1Action == P1Action.RANGED_TELEGRAPH) {
+        if (p1Action == P1Action.RANGED_TELEGRAPH) {
             sr.begin(ShapeRenderer.ShapeType.Line);
             boolean urgent = actionTimer <= 0.2f;
             sr.setColor(urgent ? Color.WHITE : spec.getAccentColor());
@@ -540,13 +526,48 @@ public class ErlangShenBoss extends CombatTarget {
     @Override
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region = null;
+        if (phase == Phase.PHASE_2_VULNERABLE) {
+            region = entitySprite.resolveVariantAnimated("_vulnerable", 2, stateTime, 4f);
+        } else if (phase == Phase.PHASE_2_INVULNERABLE) {
+            region = entitySprite.resolveVariantAnimated("_phase2", 2, stateTime, 6f);
+        } else if (phase == Phase.PHASE_1) {
+            region = switch (p1Action) {
+                case MELEE_TELEGRAPH -> entitySprite.resolveVariant("_melee", 2, 0);
+                case MELEE_STRIKE -> entitySprite.resolveVariant("_melee", 2, 1);
+                case RANGED_TELEGRAPH, SUMMON_CAST -> entitySprite.resolveVariantAnimated("_cast", 2, stateTime, 7f);
+                case MELEE_APPROACH, RANGED_POSITION, SUMMON_MOVE_CENTER, SUMMON_RETREAT ->
+                    entitySprite.resolveVariantAnimated("_walk", 4, stateTime, 8f);
+                default -> entitySprite.resolveAnimated(stateTime, 3.5f);
+            };
+        }
+        if (region == null) {
+            region = entitySprite.resolveAnimated(stateTime, 3.5f);
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        float drawX = facingRight ? dx : (dx + width);
-        float drawW = facingRight ? width : -width;
-        batch.draw(region, drawX, y, drawW, height);
+        float drawW = 66f;
+        float drawH = 66f;
+        float centerX = dx + width * 0.5f;
+        float drawX = facingRight ? (centerX - drawW * 0.5f) : (centerX + drawW * 0.5f);
+        float flipW = facingRight ? drawW : -drawW;
+        float drawY = y - 3f;
+
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.45f, 0.45f, 1f);
+        } else if (immuneFlashTimer > 0f) {
+            batch.setColor(0.65f, 0.95f, 1f, 1f);
+        } else if (!collidable) {
+            batch.setColor(0.65f, 0.85f, 1f, 0.68f);
+        } else if (phase == Phase.PHASE_2_VULNERABLE) {
+            float pulse = 0.88f + 0.12f * (float) Math.sin(stateTime * 10f);
+            batch.setColor(1f, 0.94f * pulse + 0.06f, 0.68f, 1f);
+        } else {
+            batch.setColor(Color.WHITE);
+        }
+        batch.draw(region, drawX, drawY, flipW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

@@ -200,11 +200,11 @@ public final class BattleshipLevelGenerator {
         };
 
         boolean mirrorMidWings = rng.nextBoolean();
-        EntitySprite twinSprite = EntitySprite.ofKey("textures/bosses/turret_twin.png");
-        EntitySprite flakSprite = EntitySprite.ofKey("textures/bosses/turret_flak.png");
-        EntitySprite mortarSprite = EntitySprite.ofKey("textures/bosses/turret_mortar.png");
-        EntitySprite spiralSprite = EntitySprite.ofKey("textures/bosses/turret_spiral.png");
-        EntitySprite railgunSprite = EntitySprite.ofKey("textures/bosses/turret_railgun.png");
+        EntitySprite twinSprite = EntitySprite.ofStrip("textures/bosses/turret_twin.png", 6);
+        EntitySprite flakSprite = EntitySprite.ofStrip("textures/bosses/turret_flak.png", 6);
+        EntitySprite mortarSprite = EntitySprite.ofStrip("textures/bosses/turret_mortar.png", 6);
+        EntitySprite spiralSprite = EntitySprite.ofStrip("textures/bosses/turret_spiral.png", 6);
+        EntitySprite railgunSprite = EntitySprite.ofStrip("textures/bosses/turret_railgun.png", 6);
 
         addRisingTurret(world, new BossPart(
             BossPartSpec.turret("Bow Twin-Spread A", AttackPattern.TWIN_SPREAD, 26f, 18f, Math.round(55 * hpMult), twinSprite),
@@ -261,7 +261,7 @@ public final class BattleshipLevelGenerator {
         // centered core encounter
         BossPartSpec bridgeSpec = BossPartSpec.core(
             "Captain's Command Bridge", 80f, 94f, bridgeHp,
-            EntitySprite.ofKey("textures/bosses/command_bridge.png")
+            EntitySprite.ofStrip("textures/bosses/command_bridge.png", 4)
         ).withShockwaveFloorY(DECK_TOP_Y);
         BossPart bridge = new BossPart(bridgeSpec, bossArenaMinX + 284f, 504f, true);
         world.setCommandBridge(bridge);

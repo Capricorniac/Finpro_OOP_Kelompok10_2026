@@ -2,12 +2,16 @@ package com.shatteringrealm.game.entities.player;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
+import com.shatteringrealm.game.weapons.BowWeapon;
+import com.shatteringrealm.game.weapons.DualBladesWeapon;
+import com.shatteringrealm.game.weapons.WarAxeWeapon;
 import com.shatteringrealm.game.weapons.Weapon;
 import com.shatteringrealm.game.world.GameWorld;
 
@@ -108,9 +112,10 @@ public class Player {
     private boolean dropThroughRequested;
     private float launchProtectTimer = 0f;
 
-    // footstep SFX cadence
+    // footstep SFX & sprite animation cadence
     private static final float WALK_SFX_INTERVAL = 0.28f;
     private float walkSfxTimer = 0f;
+    private float animTimer = 0f;
 
     public Player(float startX, float startY) {
         this.x = startX;
@@ -221,6 +226,7 @@ public class Player {
 
     public void update(float dt, GameWorld world) {
         dt = Math.min(dt, 1f / 30f);
+        animTimer += dt;
 
         // tick cooldowns
         if (dashCooldownTimer > 0) dashCooldownTimer -= dt;
@@ -503,45 +509,183 @@ public class Player {
 
     public void render(ShapeRenderer sr, SpriteBatch batch) {
         boolean blinkOff = postHitIFrameTimer > 0f && ((int) (postHitIFrameTimer * 18f) % 2 == 0);
-
-        sr.begin(ShapeRenderer.ShapeType.Filled);
-
         float drawHeight = rolling ? HEIGHT * 0.5f : HEIGHT;
         float drawY = y;
 
-        if (!blinkOff) {
-            // state color
-            if (dashing) {
-                sr.setColor(Color.CYAN);
-            } else if (rolling) {
-                sr.setColor(Color.YELLOW);
-            } else if (wallSliding) {
-                sr.setColor(Color.ORANGE);
-            } else if (!grounded) {
-                sr.setColor(Color.SKY);
-            } else {
-                sr.setColor(Color.WHITE);
+        AssetsManager assets = AssetsManager.getInstance();
+        boolean integratedWeapon = (batch != null && weapon != null && assets.hasIntegratedPlayerSprites(weapon.getType()));
+        TextureRegion spriteFrame = (batch != null) ? resolvePlayerSpriteFrame(assets, integratedWeapon) : null;
+
+        if (spriteFrame != null) {
+            if (!blinkOff) {
+                float spriteW;
+                float spriteH;
+                float spriteDrawY;
+                if (integratedWeapon) {
+                    spriteW = rolling ? 28f : 41f;
+                    spriteH = rolling ? 28f : 41f;
+                    spriteDrawY = rolling ? (drawY + drawHeight * 0.5f - spriteH * 0.5f) : (drawY - 2.5f);
+                } else {
+                    spriteW = rolling ? 22f : 26f;
+                    spriteH = rolling ? 20f : 30f;
+                    spriteDrawY = drawY;
+                }
+                boolean faceRight = facingRight;
+                if (wallSliding) {
+                    faceRight = touchingWallLeft;
+                }
+                float drawX = (x + WIDTH * 0.5f) - spriteW * 0.5f;
+                float scaleX = faceRight ? 1f : -1f;
+
+                batch.begin();
+                if (dashing) {
+                    batch.setColor(0.55f, 0.95f, 1f, 1f);
+                } else if (rolling) {
+                    batch.setColor(1f, 0.94f, 0.55f, 1f);
+                } else if (isBleeding() && ((int) (animTimer * 8f) % 2 == 0)) {
+                    batch.setColor(1f, 0.55f, 0.55f, 1f);
+                } else if (weapon instanceof DualBladesWeapon dual && dual.isAttacking() && dual.getComboStep() == 3) {
+                    batch.setColor(1f, 0.95f, 0.72f, 1f);
+                } else if (weapon instanceof BowWeapon bow && bow.isCharging()) {
+                    if (bow.isEmpowered()) {
+                        batch.setColor(0.72f, 0.96f, 1f, 1f);
+                    } else if (bow.isFullyCharged()) {
+                        batch.setColor(1f, 0.95f, 0.72f, 1f);
+                    } else {
+                        batch.setColor(Color.WHITE);
+                    }
+                } else {
+                    batch.setColor(Color.WHITE);
+                }
+                batch.draw(
+                    spriteFrame,
+                    drawX, spriteDrawY,
+                    spriteW * 0.5f, spriteH * 0.5f,
+                    spriteW, spriteH,
+                    scaleX, 1f,
+                    rolling ? (facingRight ? -animTimer * 720f : animTimer * 720f) : 0f
+                );
+                batch.setColor(Color.WHITE);
+                batch.end();
+            }
+        } else {
+            sr.begin(ShapeRenderer.ShapeType.Filled);
+
+            if (!blinkOff) {
+                // state color
+                if (dashing) {
+                    sr.setColor(Color.CYAN);
+                } else if (rolling) {
+                    sr.setColor(Color.YELLOW);
+                } else if (wallSliding) {
+                    sr.setColor(Color.ORANGE);
+                } else if (!grounded) {
+                    sr.setColor(Color.SKY);
+                } else {
+                    sr.setColor(Color.WHITE);
+                }
+
+                sr.rect(x, drawY, WIDTH, drawHeight);
+
+                // facing eyes
+                sr.setColor(Color.RED);
+                float eyeX = facingRight ? x + WIDTH - 4f : x + 1f;
+                float eyeY = drawY + drawHeight - 6f;
+                sr.rect(eyeX, eyeY, 3f, 3f);
             }
 
-            sr.rect(x, drawY, WIDTH, drawHeight);
-
-            // facing eyes
-            sr.setColor(Color.RED);
-            float eyeX = facingRight ? x + WIDTH - 4f : x + 1f;
-            float eyeY = drawY + drawHeight - 6f;
-            sr.rect(eyeX, eyeY, 3f, 3f);
+            sr.end();
         }
 
-        // Core bullet-hell hurtbox indicator dot
-        sr.setColor(isInvulnerable() ? Color.GOLD : Color.CYAN);
-        sr.rect(x + WIDTH / 2f - 1.5f, drawY + drawHeight / 2f - 1.5f, 3f, 3f);
-
-        sr.end();
-
-        // weapon visual (textured sprite when available, debug fallback otherwise)
+        // weapon visual / bow charge aim overlay
         if (weapon != null) {
             weapon.render(sr, batch, this);
         }
+    }
+
+    private TextureRegion resolvePlayerSpriteFrame(AssetsManager assets, boolean integratedWeapon) {
+        if (assets == null) return null;
+        if (integratedWeapon && weapon != null) {
+            String prefix = assets.getPlayerWeaponPrefix(weapon.getType());
+            if (prefix != null) {
+                if (rolling) {
+                    TextureRegion r = assets.getSingleRegion(prefix + "roll.png");
+                    if (r != null) return r;
+                }
+                if (dashing) {
+                    TextureRegion d = assets.getSingleRegion(prefix + "dash.png");
+                    if (d != null) return d;
+                }
+                if (weapon.isAttacking()) {
+                    TextureRegion[] atkFrames = assets.getStripFrames(prefix + "attack.png", 2);
+                    if (atkFrames != null && atkFrames.length >= 2) {
+                        int frameIdx = 0;
+                        if (weapon instanceof DualBladesWeapon dual) {
+                            if (dual.getComboStep() == 3) {
+                                frameIdx = 1;
+                            } else if (dual.getComboStep() == 2) {
+                                frameIdx = (dual.getSwingProgress() > 0.35f) ? 1 : 0;
+                            }
+                        } else if (weapon instanceof WarAxeWeapon axe) {
+                            frameIdx = (axe.getSwingProgress() < 0.35f) ? 0 : 1;
+                        } else if (weapon instanceof BowWeapon bow) {
+                            frameIdx = bow.isReleaseFlashActive() ? 1 : 0;
+                        }
+                        return atkFrames[frameIdx];
+                    }
+                }
+                if (wallSliding) {
+                    TextureRegion w = assets.getSingleRegion(prefix + "wall.png");
+                    if (w != null) return w;
+                }
+                if (!grounded) {
+                    TextureRegion j = assets.getSingleRegion(prefix + "jump.png");
+                    if (j != null) return j;
+                }
+                if (Math.abs(vx) > 20f) {
+                    TextureRegion[] runFrames = assets.getStripFrames(prefix + "run.png", 4);
+                    if (runFrames != null && runFrames.length > 0) {
+                        int idx = ((int) (animTimer * 10f)) % runFrames.length;
+                        return runFrames[idx];
+                    }
+                }
+                TextureRegion[] idleFrames = assets.getStripFrames(prefix + "idle.png", 2);
+                if (idleFrames != null && idleFrames.length > 0) {
+                    int idx = ((int) (animTimer * 3f)) % idleFrames.length;
+                    return idleFrames[idx];
+                }
+            }
+        }
+
+        if (rolling) {
+            TextureRegion r = assets.getSingleRegion(AssetsManager.TEX_PLAYER_ROLL);
+            if (r != null) return r;
+        }
+        if (dashing) {
+            TextureRegion d = assets.getSingleRegion(AssetsManager.TEX_PLAYER_DASH);
+            if (d != null) return d;
+        }
+        if (wallSliding) {
+            TextureRegion w = assets.getSingleRegion(AssetsManager.TEX_PLAYER_WALL);
+            if (w != null) return w;
+        }
+        if (!grounded) {
+            TextureRegion j = assets.getSingleRegion(AssetsManager.TEX_PLAYER_JUMP);
+            if (j != null) return j;
+        }
+        if (Math.abs(vx) > 20f) {
+            TextureRegion[] runFrames = assets.getStripFrames(AssetsManager.TEX_PLAYER_RUN, 4);
+            if (runFrames != null && runFrames.length > 0) {
+                int idx = ((int) (animTimer * 10f)) % runFrames.length;
+                return runFrames[idx];
+            }
+        }
+        TextureRegion[] idleFrames = assets.getStripFrames(AssetsManager.TEX_PLAYER_IDLE, 2);
+        if (idleFrames != null && idleFrames.length > 0) {
+            int idx = ((int) (animTimer * 3f)) % idleFrames.length;
+            return idleFrames[idx];
+        }
+        return null;
     }
 
     // survivability & hurtbox
@@ -587,6 +731,9 @@ public class Player {
         }
         hp = Math.max(0, hp - amount);
         postHitIFrameTimer = POST_HIT_IFRAMES;
+        AudioManager.getInstance().playSound(
+            AssetsManager.SFX_PLAYER_HURT, 0.85f, MathUtils.random(0.94f, 1.06f), 0f
+        );
         return amount;
     }
 
