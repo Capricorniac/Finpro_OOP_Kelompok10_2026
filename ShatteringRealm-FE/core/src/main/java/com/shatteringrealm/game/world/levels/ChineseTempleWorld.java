@@ -203,6 +203,7 @@ public class ChineseTempleWorld extends GameWorld {
         if (!bossArenaLocked && player != null && player.getX() >= BOSS_ARENA_MIN_X + 28f) {
             bossArenaLocked = true;
             boss.activate();
+            destroyEnemiesOutsideBossArena();
         }
 
         boss.updateBoss(dt, player, pm);
@@ -515,7 +516,12 @@ public class ChineseTempleWorld extends GameWorld {
     public ErlangShenBoss getBoss() { return boss; }
     public List<ShadowClone> getShadowClones() { return shadowClones; }
     public List<FallingStrikeHazard> getFallingStones() { return fallingStones; }
+    @Override
     public boolean isBossArenaLocked() { return bossArenaLocked; }
+    @Override
+    public boolean isInsideBossArena(float x, float y) {
+        return x >= BOSS_ARENA_MIN_X && x <= BOSS_ARENA_MAX_X;
+    }
     public boolean isExitPortalActive() { return exitPortalActive; }
     public Rectangle getExitPortalBounds() { return exitPortalBounds; }
     public float getBossCamX() { return (BOSS_ARENA_MIN_X + BOSS_ARENA_MAX_X) * 0.5f; }

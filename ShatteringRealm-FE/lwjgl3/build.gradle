@@ -64,6 +64,65 @@ tasks.register('dist') {
     dependsOn 'jar'
 }
 
+tasks.register('packageExe') {
+    dependsOn 'dist'
+    doLast {
+        def isWin = os.contains('win')
+        def javaHome = System.getProperty('java.home')
+        def jpackageExe = new File(javaHome, isWin ? 'bin/jpackage.exe' : 'bin/jpackage')
+        if (!jpackageExe.exists()) {
+            throw new GradleException("jpackage not found at ${jpackageExe.absolutePath}. Run Gradle with JDK 17+.")
+        }
+
+        def jarTask = tasks.named('jar').get()
+        def jarFile = jarTask.archiveFile.get().asFile
+        if (!jarFile.exists()) {
+            throw new GradleException("Built JAR not found at ${jarFile.absolutePath}")
+        }
+
+        def inputDir = layout.buildDirectory.dir("jpackage-input").get().asFile
+        project.delete(inputDir)
+        inputDir.mkdirs()
+        project.copy {
+            from jarFile
+            into inputDir
+        }
+
+        def distDir = layout.buildDirectory.dir("dist").get().asFile
+        distDir.mkdirs()
+        def outputDir = new File(distDir, "${appName}")
+        if (outputDir.exists()) {
+            project.delete(outputDir)
+        }
+
+        def appVer = projectVersion.toString().startsWith('0.') ? '1.0.0' : projectVersion.toString()
+        def iconFile = file('src/main/resources/icon.ico')
+
+        def cmd = [
+            jpackageExe.absolutePath,
+            '--type', 'app-image',
+            '--name', "${appName}",
+            '--app-version', appVer,
+            '--input', inputDir.absolutePath,
+            '--main-jar', jarTask.archiveFileName.get(),
+            '--main-class', project.mainClassName,
+            '--dest', distDir.absolutePath,
+            '--add-modules', 'java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.sql,java.xml,jdk.crypto.ec,jdk.unsupported',
+            '--java-options', '-Xmx1G'
+        ]
+        if (iconFile.exists()) {
+            cmd += ['--icon', iconFile.absolutePath]
+        }
+
+        project.exec {
+            commandLine cmd
+        }
+
+        def exeFile = new File(outputDir, isWin ? "${appName}.exe" : "${appName}")
+        logger.lifecycle("Packaged executable: ${exeFile.absolutePath}")
+    }
+}
+
 if(enableGraalNative == 'true') {
     apply from: file("nativeimage.gradle")
 }

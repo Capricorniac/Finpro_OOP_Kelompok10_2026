@@ -2,6 +2,7 @@ package com.shatteringrealm.game.ui.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -22,7 +23,10 @@ import com.shatteringrealm.game.commands.InputHandler;
 import com.shatteringrealm.game.entities.CombatTarget;
 import com.shatteringrealm.game.entities.HealthOrb;
 import com.shatteringrealm.game.entities.bosses.BossPart;
+import com.shatteringrealm.game.entities.bosses.DoctorShadow;
 import com.shatteringrealm.game.entities.bosses.ErlangShenBoss;
+import com.shatteringrealm.game.entities.bosses.PlagueMinion;
+import com.shatteringrealm.game.entities.bosses.ShadowClone;
 import com.shatteringrealm.game.entities.enemies.Enemy;
 import com.shatteringrealm.game.entities.hazards.DestructibleProp;
 import com.shatteringrealm.game.entities.hazards.JumpPad;
@@ -63,6 +67,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import com.shatteringrealm.game.network.PlayerProgressDTO;
+import com.shatteringrealm.game.network.ProgressApiClient;
 
 /**
  * Main gameplay screen handling the Training Room, Land Battleship Boss Level,
@@ -74,14 +79,16 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     public enum LevelType {
         TRAINING_ROOM,
         CHINESE_TEMPLE,
-        BATTLESHIP_BOSS,
         PLAGUE_STREET,
+        BATTLESHIP_BOSS,
         GROTESQUE_HEART
     }
 
     private enum OverlayState {
         NONE,
         PAUSE,
+        USERNAME_INPUT,
+        DEV_PASSWORD_INPUT,
         DIFFICULTY_SELECT,
         UPGRADE_SELECT,
         DEV_WARP
@@ -110,6 +117,9 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     public static final float WORLD_HEIGHT = 270f;
     private static final float UI_WIDTH  = 1280f;
     private static final float UI_HEIGHT = 720f;
+    private static final int BOSS_ARENA_HEALTH_PACK_HEAL = 20;
+    private static final int MAX_USERNAME_LENGTH = 16;
+    private static final int MAX_PASSWORD_LENGTH = 32;
 
     private static final String[] PAUSE_OPTIONS = { "Play", "Exit" };
     private static final String[] DIFFICULTY_OPTIONS = { "Easy", "Normal", "Hard", "Cancel" };
@@ -157,6 +167,15 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     // Overlay modal state
     private OverlayState overlayState = OverlayState.NONE;
     private int menuIndex = 0;
+    private final StringBuilder usernameBuffer = new StringBuilder();
+    private String playerUsername = "";
+    private String usernameError = null;
+    private final StringBuilder devPasswordBuffer = new StringBuilder();
+    private String devPasswordError = null;
+    private float cursorBlinkTimer = 0f;
+    private InputAdapter activeTextInputAdapter;
+    private boolean profileLookupInFlight = false;
+    private String difficultyWarning = null;
 
     // Camera zoom, hitstop & screen shake
     private float camBaseX;
@@ -213,6 +232,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         this.upgrades = (upgrades != null) ? upgrades.copy() : new PlayerUpgrades();
         this.startAtBoss = startAtBoss;
         this.runStats = (runStats != null) ? runStats.copy() : new RunStats();
+        String savedName = GameSettings.getInstance().getPlayerUsername();
+        if (this.runStats.getPlayerUsername().isBlank() && savedName != null && !savedName.isBlank()) {
+            this.runStats.setPlayerUsername(savedName);
+        }
+        this.playerUsername = this.runStats.getPlayerUsername();
     }
 
     @Override
@@ -256,6 +280,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             player.equipWeapon(WeaponFactory.createWeapon(startingWeapon));
         }
         upgrades.applyToPlayer(player);
+        player.setGodMode(DevConfig.isGodMode());
 
         projectileManager = new ProjectileManager(64);
         inputHandler = new InputHandler();
@@ -353,20 +378,24 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         if (Gdx.input == null) return false;
 
         if (overlayState == OverlayState.NONE) {
-            if (DevConfig.isEnabled()) {
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
+            if (DevConfig.isEnabled() && Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
+                if (DevConfig.isDevUnlocked()) {
                     overlayState = OverlayState.DEV_WARP;
                     menuIndex = 0;
-                    return false;
+                } else {
+                    openDevPasswordPrompt();
                 }
+                return false;
+            }
+            if (DevConfig.isDevUnlocked()) {
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F2)) {
                     warpToCurrentBoss();
                     return false;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) return warpToLevel(LevelType.TRAINING_ROOM);
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F6)) return warpToLevel(LevelType.CHINESE_TEMPLE);
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F7)) return warpToLevel(LevelType.BATTLESHIP_BOSS);
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F8)) return warpToLevel(LevelType.PLAGUE_STREET);
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F7)) return warpToLevel(LevelType.PLAGUE_STREET);
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F8)) return warpToLevel(LevelType.BATTLESHIP_BOSS);
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F9)) return warpToLevel(LevelType.GROTESQUE_HEART);
             }
 
@@ -386,6 +415,67 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
             if (inputHandler.isInteractJustPressed()) {
                 levelState.onInteract(this);
+            }
+            return false;
+        }
+
+        if (overlayState == OverlayState.USERNAME_INPUT) {
+            cursorBlinkTimer += dt;
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                clearTextInputProcessor();
+                overlayState = OverlayState.NONE;
+                playUiTick(0.85f);
+                return false;
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+                String trimmed = usernameBuffer.toString().trim();
+                if (trimmed.isEmpty()) {
+                    usernameError = "Please enter a username!";
+                    playUiTick(0.70f);
+                } else {
+                    playerUsername = trimmed;
+                    GameSettings.getInstance().setPlayerUsername(trimmed);
+                    runStats.setPlayerUsername(trimmed);
+                    if (game.getSaveManager() != null) {
+                        profileLookupInFlight = true;
+                        game.getSaveManager().selectProfile(trimmed, loaded -> {
+                            if (!disposed) {
+                                profileLookupInFlight = false;
+                            }
+                        });
+                    }
+                    clearTextInputProcessor();
+                    difficultyWarning = null;
+                    playUiTick(1.18f);
+                    openDifficultySelect();
+                }
+            }
+            return false;
+        }
+
+        if (overlayState == OverlayState.DEV_PASSWORD_INPUT) {
+            cursorBlinkTimer += dt;
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
+                clearTextInputProcessor();
+                devPasswordBuffer.setLength(0);
+                devPasswordError = null;
+                overlayState = OverlayState.NONE;
+                playUiTick(0.85f);
+                return false;
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+                if (DevConfig.tryUnlock(devPasswordBuffer.toString())) {
+                    clearTextInputProcessor();
+                    devPasswordBuffer.setLength(0);
+                    devPasswordError = null;
+                    playUiTick(1.22f);
+                    overlayState = OverlayState.DEV_WARP;
+                    menuIndex = 0;
+                } else {
+                    devPasswordError = "Incorrect password! Access denied.";
+                    devPasswordBuffer.setLength(0);
+                    playUiTick(0.70f);
+                }
             }
             return false;
         }
@@ -415,14 +505,21 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 }
             }
             case DIFFICULTY_SELECT -> {
-                if (up) { menuIndex = (menuIndex - 1 + DIFFICULTY_OPTIONS.length) % DIFFICULTY_OPTIONS.length; playUiTick(1.0f); }
-                if (down) { menuIndex = (menuIndex + 1) % DIFFICULTY_OPTIONS.length; playUiTick(0.95f); }
+                if (up) { menuIndex = (menuIndex - 1 + DIFFICULTY_OPTIONS.length) % DIFFICULTY_OPTIONS.length; difficultyWarning = null; playUiTick(1.0f); }
+                if (down) { menuIndex = (menuIndex + 1) % DIFFICULTY_OPTIONS.length; difficultyWarning = null; playUiTick(0.95f); }
                 if (esc) {
                     playUiTick(0.85f);
+                    difficultyWarning = null;
                     overlayState = OverlayState.NONE;
                 } else if (confirm) {
-                    playUiTick(1.18f);
                     if (menuIndex < 3) {
+                        if (menuIndex == 2 && game.getSaveManager() != null
+                            && !game.getSaveManager().isHardDifficultyUnlocked()) {
+                            playUiTick(0.70f);
+                            difficultyWarning = "Clear Level 1 to unlock Hard difficulty!";
+                            return false;
+                        }
+                        playUiTick(1.18f);
                         Difficulty chosen = switch (menuIndex) {
                             case 0 -> Difficulty.EASY;
                             case 2 -> Difficulty.HARD;
@@ -430,10 +527,14 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                         };
                         GameSettings.getInstance().setDifficulty(chosen);
                         WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : null;
-                        game.setState(new GameScreen(game, new ChineseTempleState(chosen), equipped, new PlayerUpgrades()));
+                        RunStats initialStats = new RunStats();
+                        initialStats.setPlayerUsername(GameSettings.getInstance().getPlayerUsername());
+                        game.setState(new GameScreen(game, new ChineseTempleState(chosen), equipped, new PlayerUpgrades(), false, initialStats));
                         dispose();
                         return true;
                     } else {
+                        playUiTick(1.18f);
+                        difficultyWarning = null;
                         overlayState = OverlayState.NONE;
                     }
                 }
@@ -468,8 +569,8 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                     switch (menuIndex) {
                         case 0 -> { return warpToLevel(LevelType.TRAINING_ROOM); }
                         case 1 -> { return warpToLevel(LevelType.CHINESE_TEMPLE); }
-                        case 2 -> { return warpToLevel(LevelType.BATTLESHIP_BOSS); }
-                        case 3 -> { return warpToLevel(LevelType.PLAGUE_STREET); }
+                        case 2 -> { return warpToLevel(LevelType.PLAGUE_STREET); }
+                        case 3 -> { return warpToLevel(LevelType.BATTLESHIP_BOSS); }
                         case 4 -> { return warpToLevel(LevelType.GROTESQUE_HEART); }
                         case 5 -> {
                             overlayState = OverlayState.NONE;
@@ -482,6 +583,12 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                         }
                         case 8 -> cycleDevDifficulty();
                         case 9 -> {
+                            boolean on = DevConfig.toggleGodMode();
+                            player.setGodMode(on);
+                            floatingText.spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
+                                on ? "GOD MODE: ON" : "GOD MODE: OFF", on ? Color.GOLD : Color.LIGHT_GRAY);
+                        }
+                        case 10 -> {
                             openEndScreen(true);
                             return true;
                         }
@@ -556,21 +663,25 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         return new String[] {
             "Training Room",
             "Level 1: Chinese Temple (Erlang Shen)",
-            "Level 2: Land Battleship",
-            "Level 3: Plague Street (The Doctor)",
+            "Level 2: Plague Street (The Doctor)",
+            "Level 3: Land Battleship",
             "Level 4: Grotesque Heart (The Heart)",
             "Warp to Current Boss Arena",
             "Cycle Weapon: " + weaponLabel,
             "Dash Upgrade: " + (upgrades.isDashUpgradeUnlocked() ? "ON" : "OFF"),
             "Difficulty: " + GameSettings.getInstance().getDifficulty().getDisplayName(),
+            "God Mode: " + (DevConfig.isGodMode() ? "ON" : "OFF"),
             "Preview End Screen"
         };
     }
 
     private void openEndScreen(boolean victory) {
         WeaponType finalWeapon = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
-        saveRunData(finalWeapon, getLevelNumber(levelState), victory);
+        saveRunData(finalWeapon, Math.max(1, getLevelNumber(levelState)), victory);
         RunStats snapshot = runStats.copy();
+        if (snapshot.getPlayerUsername().isBlank()) {
+            snapshot.setPlayerUsername(GameSettings.getInstance().getPlayerUsername());
+        }
         snapshot.setVictory(victory);
         snapshot.setDifficulty(GameSettings.getInstance().getDifficulty());
         snapshot.setWeaponUsed(player.hasWeapon() ? player.getWeapon().getType() : startingWeapon);
@@ -620,7 +731,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         projectileManager.update(dt, world);
         player.updateWeaponCombat(projectileManager);
 
-        if (player.hasWeapon()) {
+        if (player.hasWeapon() && getLevelNumber(levelState) > 0) {
             WeaponType equippedNow = player.getWeapon().getType();
             if (equippedNow != lastSavedWeapon) {
                 lastSavedWeapon = equippedNow;
@@ -920,6 +1031,30 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             triggerHitstop(0.055f);
             triggerScreenShake(0.28f, 4.2f);
         }
+        if (shouldDropBossArenaHealthPack(target)) {
+            int healAmount = BOSS_ARENA_HEALTH_PACK_HEAL;
+            if (target instanceof Enemy enemy && enemy.consumePendingEliteOrbDrop()) {
+                healAmount = 35;
+            }
+            float orbX = MathUtils.clamp(
+                target.getCenterX() - HealthOrb.SIZE * 0.5f,
+                world.getMinPlayerX() + 8f,
+                world.getMaxPlayerX() - HealthOrb.SIZE - 8f
+            );
+            float orbY = world.findSurfaceYBelow(orbX + HealthOrb.SIZE * 0.5f, target.getY() + 2f) + 4f;
+            world.spawnHealthOrb(orbX, orbY, healAmount);
+        }
+    }
+
+    private boolean shouldDropBossArenaHealthPack(CombatTarget target) {
+        if (world == null || !world.isBossArenaLocked()) {
+            return false;
+        }
+        return target instanceof Enemy
+            || target instanceof ShadowClone
+            || target instanceof DoctorShadow
+            || target instanceof PlagueMinion
+            || (target instanceof BossPart part && part.getPartType() == BossPart.PartType.TURRET);
     }
 
     private void triggerWeaponAoeBlast(CombatTarget epicenter, float radius, int blastDamage) {
@@ -1164,9 +1299,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         // Top-left HUD text
         String hpText = "HP: " + player.getHp() + " / " + player.getMaxHp()
+            + (player.isGodMode() ? " [GOD]" : "")
             + (player.isBleeding() ? " [BLEED]" : "");
         drawLeftText(bodyFont, hpText, hpBarX + 8f, getBarCenteredY(bodyFont, hpText, 0.85f, hpBarY, hpBarH),
-            0.85f, player.isBleeding() ? Color.SALMON : Color.WHITE);
+            0.85f, player.isGodMode() ? Color.GOLD : (player.isBleeding() ? Color.SALMON : Color.WHITE));
         String rollText = player.getRollCooldownRatio() >= 1f ? "Roll Ready" : "Cooldown";
         drawLeftText(bodyFont, rollText, rollBarX + 8f, getBarCenteredY(bodyFont, rollText, 0.85f, hpBarY, hpBarH),
             0.85f, Color.WHITE);
@@ -1222,9 +1358,12 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         // Floating damage numbers
         floatingText.render(batch, menuFont, worldViewport, uiViewport, 0.95f);
 
-        if (DevConfig.isEnabled()) {
-            drawLeftText("[DEV] F1: Warp Menu  -  F2: Boss  -  F5-F9: Levels",
-                UI_WIDTH - 420f, 22f, 0.95f, Color.CYAN);
+        if (DevConfig.isDevUnlocked()) {
+            String devHint = "[DEV] F1: Dev Menu  -  F2: Boss  -  F5-F9: Levels"
+                + (DevConfig.isGodMode() ? "  -  GOD MODE" : "");
+            drawLeftText(devHint,
+                UI_WIDTH - (DevConfig.isGodMode() ? 520f : 420f), 22f, 0.95f,
+                DevConfig.isGodMode() ? Color.GOLD : Color.CYAN);
         }
 
         batch.end();
@@ -1312,9 +1451,103 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     }
 
     @Override
+    public void openUsernamePrompt() {
+        usernameBuffer.setLength(0);
+        String existing = GameSettings.getInstance().getPlayerUsername();
+        if (existing != null && !existing.isEmpty()) {
+            usernameBuffer.append(existing, 0, Math.min(existing.length(), MAX_USERNAME_LENGTH));
+        }
+        usernameError = null;
+        cursorBlinkTimer = 0f;
+        overlayState = OverlayState.USERNAME_INPUT;
+        installTextInputProcessor();
+    }
+
+    private void openDevPasswordPrompt() {
+        devPasswordBuffer.setLength(0);
+        devPasswordError = null;
+        cursorBlinkTimer = 0f;
+        overlayState = OverlayState.DEV_PASSWORD_INPUT;
+        installTextInputProcessor();
+    }
+
+    private void installTextInputProcessor() {
+        if (Gdx.input == null) return;
+        if (activeTextInputAdapter == null) {
+            activeTextInputAdapter = new InputAdapter() {
+                @Override
+                public boolean keyTyped(char character) {
+                    if (overlayState == OverlayState.USERNAME_INPUT) {
+                        if (character == '\b') {
+                            if (usernameBuffer.length() > 0) {
+                                usernameBuffer.deleteCharAt(usernameBuffer.length() - 1);
+                                usernameError = null;
+                            }
+                            return true;
+                        }
+                        if ((character >= 'A' && character <= 'Z')
+                            || (character >= 'a' && character <= 'z')
+                            || (character >= '0' && character <= '9')
+                            || character == '_'
+                            || character == '-'
+                            || character == ' ') {
+                            if (usernameBuffer.length() < MAX_USERNAME_LENGTH) {
+                                if (character == ' ' && usernameBuffer.length() == 0) {
+                                    return true;
+                                }
+                                usernameBuffer.append(character);
+                                usernameError = null;
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                    if (overlayState == OverlayState.DEV_PASSWORD_INPUT) {
+                        if (character == '\b') {
+                            if (devPasswordBuffer.length() > 0) {
+                                devPasswordBuffer.deleteCharAt(devPasswordBuffer.length() - 1);
+                                devPasswordError = null;
+                            }
+                            return true;
+                        }
+                        if (character >= 33 && character <= 126) {
+                            if (devPasswordBuffer.length() < MAX_PASSWORD_LENGTH) {
+                                devPasswordBuffer.append(character);
+                                devPasswordError = null;
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                    return false;
+                }
+            };
+        }
+        Gdx.input.setInputProcessor(activeTextInputAdapter);
+    }
+
+    private void clearTextInputProcessor() {
+        if (Gdx.input != null && activeTextInputAdapter != null
+            && Gdx.input.getInputProcessor() == activeTextInputAdapter) {
+            Gdx.input.setInputProcessor(null);
+        }
+    }
+
+    public String getPlayerUsername() {
+        return (playerUsername != null && !playerUsername.isBlank())
+            ? playerUsername
+            : GameSettings.getInstance().getPlayerUsername();
+    }
+
+    @Override
     public void openDifficultySelect() {
+        difficultyWarning = null;
         overlayState = OverlayState.DIFFICULTY_SELECT;
-        menuIndex = GameSettings.getInstance().getDifficulty().ordinal();
+        int idx = GameSettings.getInstance().getDifficulty().ordinal();
+        if (idx == 2 && game.getSaveManager() != null && !game.getSaveManager().isHardDifficultyUnlocked()) {
+            idx = 1;
+        }
+        menuIndex = idx;
     }
 
     @Override
@@ -1322,6 +1555,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
         this.upgradeModalLevel = Math.max(1, Math.min(3, levelIndex));
         this.currentUpgradeChoices = WeaponBuff.forLevelAndWeapon(this.upgradeModalLevel, equipped);
+        saveRunData(equipped, Math.min(4, this.upgradeModalLevel + 1), false);
         overlayState = OverlayState.UPGRADE_SELECT;
         menuIndex = 0;
     }
@@ -1349,27 +1583,45 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         float boxW = switch (overlayState) {
             case UPGRADE_SELECT -> 760f;
-            case DEV_WARP -> 620f;
+            case DEV_WARP, DIFFICULTY_SELECT -> 620f;
+            case USERNAME_INPUT, DEV_PASSWORD_INPUT -> 600f;
             default -> 540f;
         };
         float boxH = switch (overlayState) {
-            case DEV_WARP -> 590f;
-            case UPGRADE_SELECT -> 420f;
-            case DIFFICULTY_SELECT -> 350f;
+            case DEV_WARP -> 625f;
+            case UPGRADE_SELECT, DIFFICULTY_SELECT -> 420f;
+            case USERNAME_INPUT, DEV_PASSWORD_INPUT -> 320f;
             default -> 300f;
         };
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
 
+        boolean hasTextInput = (overlayState == OverlayState.USERNAME_INPUT || overlayState == OverlayState.DEV_PASSWORD_INPUT);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         shapeRenderer.setColor(0.08f, 0.09f, 0.14f, 1f);
         shapeRenderer.rect(boxX, boxY, boxW, boxH);
+        if (hasTextInput) {
+            float inputBoxW = 440f;
+            float inputBoxH = 52f;
+            float inputBoxX = (UI_WIDTH - inputBoxW) / 2f;
+            float inputBoxY = boxY + 132f;
+            shapeRenderer.setColor(0.04f, 0.05f, 0.09f, 1f);
+            shapeRenderer.rect(inputBoxX, inputBoxY, inputBoxW, inputBoxH);
+        }
         shapeRenderer.end();
 
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         shapeRenderer.setColor(Color.WHITE);
         shapeRenderer.rect(boxX, boxY, boxW, boxH);
         shapeRenderer.rect(boxX + 3f, boxY + 3f, boxW - 6f, boxH - 6f);
+        if (hasTextInput) {
+            float inputBoxW = 440f;
+            float inputBoxH = 52f;
+            float inputBoxX = (UI_WIDTH - inputBoxW) / 2f;
+            float inputBoxY = boxY + 132f;
+            shapeRenderer.setColor(overlayState == OverlayState.DEV_PASSWORD_INPUT ? Color.CYAN : Color.GOLD);
+            shapeRenderer.rect(inputBoxX, inputBoxY, inputBoxW, inputBoxH);
+        }
         shapeRenderer.end();
 
         String title;
@@ -1381,8 +1633,23 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 title = "Paused";
                 options = PAUSE_OPTIONS;
             }
+            case USERNAME_INPUT -> {
+                title = "Enter Username";
+                subtitle = "Enter your adventurer name to begin:";
+                options = new String[0];
+            }
+            case DEV_PASSWORD_INPUT -> {
+                title = "Developer Mode";
+                subtitle = "Enter password to access Dev Window:";
+                titleColor = Color.CYAN;
+                options = new String[0];
+            }
             case DIFFICULTY_SELECT -> {
                 title = "Select Difficulty";
+                String activeUser = GameSettings.getInstance().getPlayerUsername();
+                if (!activeUser.isBlank()) {
+                    subtitle = "Player: " + activeUser;
+                }
                 options = DIFFICULTY_OPTIONS;
             }
             case UPGRADE_SELECT -> {
@@ -1438,6 +1705,70 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 drawCenteredText(bodyFont, buff.getDescription(), UI_WIDTH / 2f, startY - i * rowStep - 26f, 0.84f,
                     selected ? Color.CYAN : Color.LIGHT_GRAY);
             }
+        } else if (overlayState == OverlayState.USERNAME_INPUT) {
+            float inputBoxH = 52f;
+            float inputBoxY = boxY + 132f;
+            String typed = usernameBuffer.toString();
+            boolean showCursor = ((int) (cursorBlinkTimer * 2f) % 2) == 0;
+            if (typed.isEmpty()) {
+                String placeholder = "Type your name...";
+                float textY = getBarCenteredY(menuFont, placeholder, 0.92f, inputBoxY, inputBoxH);
+                drawCenteredText(menuFont, placeholder, UI_WIDTH / 2f, textY, 0.92f, Color.GRAY);
+            } else {
+                String shown = typed + (showCursor ? "_" : "");
+                float textY = getBarCenteredY(menuFont, shown, 0.95f, inputBoxY, inputBoxH);
+                drawCenteredText(menuFont, shown, UI_WIDTH / 2f, textY, 0.95f, Color.WHITE);
+            }
+            if (usernameError != null) {
+                drawCenteredText(bodyFont, usernameError, UI_WIDTH / 2f, inputBoxY - 22f, 0.90f, Color.SALMON);
+            }
+        } else if (overlayState == OverlayState.DEV_PASSWORD_INPUT) {
+            float inputBoxH = 52f;
+            float inputBoxY = boxY + 132f;
+            int len = devPasswordBuffer.length();
+            boolean showCursor = ((int) (cursorBlinkTimer * 2f) % 2) == 0;
+            if (len == 0) {
+                String placeholder = "Enter password...";
+                float textY = getBarCenteredY(menuFont, placeholder, 0.92f, inputBoxY, inputBoxH);
+                drawCenteredText(menuFont, placeholder, UI_WIDTH / 2f, textY, 0.92f, Color.GRAY);
+            } else {
+                String masked = "*".repeat(len) + (showCursor ? "_" : "");
+                float textY = getBarCenteredY(menuFont, masked, 0.95f, inputBoxY, inputBoxH);
+                drawCenteredText(menuFont, masked, UI_WIDTH / 2f, textY, 0.95f, Color.CYAN);
+            }
+            if (devPasswordError != null) {
+                drawCenteredText(bodyFont, devPasswordError, UI_WIDTH / 2f, inputBoxY - 22f, 0.90f, Color.SALMON);
+            }
+        } else if (overlayState == OverlayState.DIFFICULTY_SELECT) {
+            if (profileLookupInFlight) {
+                drawCenteredText(bodyFont, "Looking up profile on server...",
+                    UI_WIDTH / 2f, boxY + boxH - 104f, 0.86f, Color.CYAN);
+            } else if (game.getSaveManager() != null) {
+                PlayerProgressDTO prof = game.getSaveManager().getLocalProgress();
+                ProgressApiClient.ConnectionStatus conn = game.getSaveManager().getConnectionStatus();
+                Color statusColor = conn == ProgressApiClient.ConnectionStatus.ONLINE
+                    ? Color.LIME
+                    : (conn == ProgressApiClient.ConnectionStatus.OFFLINE ? Color.SALMON : Color.LIGHT_GRAY);
+                String profileInfo = "Best Score: " + prof.score
+                    + "  |  Best Level: " + prof.level
+                    + "  |  " + game.getSaveManager().getStatusNotice();
+                drawCenteredText(bodyFont, profileInfo, UI_WIDTH / 2f, boxY + boxH - 104f, 0.82f, statusColor);
+            }
+
+            boolean hardUnlocked = (game.getSaveManager() == null) || game.getSaveManager().isHardDifficultyUnlocked();
+            float startY = boxY + boxH - 156f;
+            float step = 44f;
+            for (int i = 0; i < options.length; i++) {
+                boolean selected = (i == menuIndex);
+                boolean lockedHard = (i == 2 && !hardUnlocked);
+                String textOpt = lockedHard ? "Hard [LOCKED - Clear Lvl 1]" : options[i];
+                String label = selected ? "> " + textOpt + " <" : textOpt;
+                Color optColor = selected ? Color.GOLD : (lockedHard ? Color.GRAY : Color.WHITE);
+                drawCenteredText(menuFont, label, UI_WIDTH / 2f, startY - i * step, 0.92f, optColor);
+            }
+            if (difficultyWarning != null) {
+                drawCenteredText(bodyFont, difficultyWarning, UI_WIDTH / 2f, boxY + 68f, 0.88f, Color.SALMON);
+            }
         } else {
             boolean isDev = (overlayState == OverlayState.DEV_WARP);
             float startY = boxY + boxH - (isDev ? 104f : (subtitle != null ? 130f : 108f));
@@ -1451,7 +1782,12 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
         }
 
-        drawCenteredText(bodyFont, "W/S or Arrows: Move  -  ENTER / SPACE: Confirm",
+        String footer = switch (overlayState) {
+            case USERNAME_INPUT -> "Type Name  -  ENTER: Continue  -  ESC: Cancel";
+            case DEV_PASSWORD_INPUT -> "Type Password  -  ENTER: Unlock  -  ESC: Cancel";
+            default -> "W/S or Arrows: Move  -  ENTER / SPACE: Confirm";
+        };
+        drawCenteredText(bodyFont, footer,
             UI_WIDTH / 2f, boxY + 30f, 0.88f, Color.GRAY);
         batch.end();
     }
@@ -1534,9 +1870,15 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     }
 
     @Override
+    public void hide() {
+        clearTextInputProcessor();
+    }
+
+    @Override
     public void dispose() {
         if (disposed) return;
         disposed = true;
+        clearTextInputProcessor();
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (batch != null) batch.dispose();
         if (ownsFallbackFont && fallbackFont != null) fallbackFont.dispose();
@@ -1544,16 +1886,19 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
     private int getLevelNumber(LevelState state) {
         if (state instanceof ChineseTempleState) return 1;
-        if (state instanceof BattleshipBossState) return 2;
-        if (state instanceof PlagueStreetState) return 3;
+        if (state instanceof PlagueStreetState) return 2;
+        if (state instanceof BattleshipBossState) return 3;
         if (state instanceof GrotesqueHeartState) return 4;
         return 0;
     }
 
     private void saveRunData(WeaponType weapon, int reachedLevel, boolean victory) {
-        if (game.getSaveManager() == null) return;
+        if (game.getSaveManager() == null || !game.getSaveManager().hasNamedProfile()) return;
         String weaponName = (weapon != null) ? weapon.name() : null;
-        int currentScore = runStats.getEnemiesKilled() * 100 + (victory ? 1000 : 0);
-        game.getSaveManager().saveProgress(weaponName, currentScore, reachedLevel, reachedLevel);
+        int safeLevel = Math.max(1, reachedLevel);
+        int currentScore = runStats.getEnemiesKilled() * 100
+            + Math.max(0, safeLevel - 1) * 250
+            + (victory ? 1000 : 0);
+        game.getSaveManager().saveProgress(weaponName, currentScore, safeLevel, safeLevel);
     }
 }

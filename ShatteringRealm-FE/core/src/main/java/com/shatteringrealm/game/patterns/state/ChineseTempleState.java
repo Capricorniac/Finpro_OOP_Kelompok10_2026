@@ -68,7 +68,7 @@ public class ChineseTempleState implements LevelState {
     public void onInteract(LevelContext ctx) {
         if (templeWorld == null || ctx == null) return;
         if (templeWorld.isExitPortalActive() && templeWorld.isNearExitPortal(ctx.getPlayer())) {
-            ctx.transitionToNextLevel(new BattleshipBossState(GameSettings.getInstance().getDifficulty()));
+            ctx.transitionToNextLevel(new PlagueStreetState(GameSettings.getInstance().getDifficulty()));
         }
     }
 
@@ -267,7 +267,7 @@ public class ChineseTempleState implements LevelState {
             Rectangle p = templeWorld.getExitPortalBounds();
             ctx.drawWorldText("LEVEL 2 PORTAL", p.x + p.width * 0.5f, p.y + p.height + 16f, 1.15f, Color.VIOLET);
             if (templeWorld.isNearExitPortal(ctx.getPlayer())) {
-                ctx.drawWorldText("[" + interactKey + "] Enter Land Battleship (Level 2)",
+                ctx.drawWorldText("[" + interactKey + "] Enter Plague Street (Level 2)",
                     p.x + p.width * 0.5f, p.y + p.height + 36f, 1.35f, Color.WHITE);
             }
         }

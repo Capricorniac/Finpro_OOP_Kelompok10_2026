@@ -302,6 +302,50 @@ public class GameWorld {
         healthOrbs.add(new HealthOrb(x, y, healAmount));
     }
 
+    public boolean isBossArenaLocked() {
+        return false;
+    }
+
+    public boolean isInsideBossArena(float x, float y) {
+        return false;
+    }
+
+    /**
+     * Destroys and removes every regular enemy located outside the boss arena
+     * once the arena locks, preventing off-screen AI/projectiles from interfering.
+     */
+    public void destroyEnemiesOutsideBossArena() {
+        Iterator<Enemy> it = enemies.iterator();
+        while (it.hasNext()) {
+            Enemy enemy = it.next();
+            if (!isInsideBossArena(enemy.getCenterX(), enemy.getCenterY())) {
+                if (enemy.isActive()) {
+                    enemy.destroySilently();
+                }
+                combatTargets.remove(enemy);
+                it.remove();
+            }
+        }
+    }
+
+    /**
+     * Finds the highest walkable platform/floor surface at or below startY for the given X coordinate.
+     */
+    public float findSurfaceYBelow(float cx, float startY) {
+        float bestTop = groundY + PLATFORM_HEIGHT;
+        boolean found = false;
+        for (Platform p : platforms) {
+            if (cx >= p.x && cx <= p.x + p.width) {
+                float top = p.y + p.height;
+                if (top <= startY + 2f && (!found || top > bestTop)) {
+                    bestTop = top;
+                    found = true;
+                }
+            }
+        }
+        return bestTop;
+    }
+
     // collision queries
 
     public boolean collidesLeft(float px, float py, float pw, float ph) {

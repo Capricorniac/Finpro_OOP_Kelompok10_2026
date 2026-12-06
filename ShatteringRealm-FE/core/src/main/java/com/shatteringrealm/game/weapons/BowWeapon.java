@@ -29,6 +29,7 @@ public class BowWeapon implements Weapon {
     public static final int MAX_CHARGE_DAMAGE = 30;
     public static final float EMPOWER_DAMAGE_MULT = 1.5f;
     public static final float MAX_CHARGE_SPEED = 480f;
+    public static final float AIM_MOVE_SPEED_MULT = 0.42f;
 
     private float cooldown = WeaponType.BOW.getBaseCooldown();
     private float cooldownTimer = 0f;
@@ -57,6 +58,11 @@ public class BowWeapon implements Weapon {
     @Override
     public WeaponType getType() {
         return WeaponType.BOW;
+    }
+
+    @Override
+    public float getMovementSpeedMultiplier() {
+        return charging ? AIM_MOVE_SPEED_MULT : 1.0f;
     }
 
     @Override

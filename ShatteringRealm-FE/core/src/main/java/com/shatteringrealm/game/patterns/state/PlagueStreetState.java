@@ -15,24 +15,32 @@ import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
 import com.shatteringrealm.game.world.levels.PlagueStreetWorld;
 
-// level 3 state: black plague cobblestone street & The Doctor boss encounter
+// level 2 state: black plague cobblestone street & The Doctor boss encounter
 public class PlagueStreetState implements LevelState {
     private final Difficulty initialDifficulty;
+    private final Long seedOverride;
     private PlagueStreetWorld streetWorld;
     private boolean phase2BannerShown = false;
     private boolean upgradeOffered = false;
 
     public PlagueStreetState() {
-        this(GameSettings.getInstance().getDifficulty());
+        this(GameSettings.getInstance().getDifficulty(), null);
     }
 
     public PlagueStreetState(Difficulty difficulty) {
+        this(difficulty, null);
+    }
+
+    public PlagueStreetState(Difficulty difficulty, Long seedOverride) {
         this.initialDifficulty = (difficulty != null) ? difficulty : Difficulty.NORMAL;
+        this.seedOverride = seedOverride;
     }
 
     @Override
     public GameWorld createWorld() {
-        streetWorld = new PlagueStreetWorld(initialDifficulty);
+        streetWorld = (seedOverride != null)
+            ? new PlagueStreetWorld(initialDifficulty, seedOverride)
+            : new PlagueStreetWorld(initialDifficulty);
         return streetWorld;
     }
 
@@ -55,14 +63,14 @@ public class PlagueStreetState implements LevelState {
 
     @Override
     public float[] getBossWarpPoint() {
-        return streetWorld != null ? new float[] { 1880f, PlagueStreetWorld.FLOOR_Y } : null;
+        return streetWorld != null ? new float[] { streetWorld.getBossArenaMinX() + 40f, PlagueStreetWorld.FLOOR_Y } : null;
     }
 
     @Override
     public void onInteract(LevelContext ctx) {
         if (streetWorld == null || ctx == null) return;
         if (streetWorld.isExitPortalActive() && streetWorld.isNearExitPortal(ctx.getPlayer())) {
-            ctx.transitionToNextLevel(new GrotesqueHeartState(GameSettings.getInstance().getDifficulty()));
+            ctx.transitionToNextLevel(new BattleshipBossState(GameSettings.getInstance().getDifficulty()));
         }
     }
 
@@ -83,9 +91,9 @@ public class PlagueStreetState implements LevelState {
         if (boss.isDefeated() && !upgradeOffered) {
             upgradeOffered = true;
             ctx.showBanner("VICTORY",
-                "The Doctor defeated! Choose your blessing, then enter the portal to Level 4.",
+                "The Doctor defeated! Choose your blessing, then enter the portal to Level 3.",
                 4.2f, null, 0f);
-            ctx.openUpgradeSelect(3);
+            ctx.openUpgradeSelect(2);
         }
     }
 
@@ -192,7 +200,8 @@ public class PlagueStreetState implements LevelState {
 
     @Override
     public String getRunInfoText(GameSettings settings) {
-        return "  -  Level 3  -  " + settings.getDifficulty().getDisplayName();
+        String seedStr = (streetWorld != null) ? "  -  Seed: " + streetWorld.getSeedLabel() : "";
+        return "  -  Level 2  -  " + settings.getDifficulty().getDisplayName() + seedStr;
     }
 
     @Override
@@ -222,15 +231,15 @@ public class PlagueStreetState implements LevelState {
             }
             ctx.drawCenteredText(status, ctx.getUiWidth() / 2f + 160f, ctx.getUiHeight() - 24f, 1.15f, color);
         } else {
-            ctx.drawCenteredText("THE DOCTOR DEFEATED — ENTER PORTAL TO LEVEL 4",
+            ctx.drawCenteredText("THE DOCTOR DEFEATED — ENTER PORTAL TO LEVEL 3",
                 ctx.getUiWidth() / 2f + 160f, ctx.getUiHeight() - 24f, 1.15f, Color.GOLD);
         }
 
         if (streetWorld.isExitPortalActive()) {
             Rectangle p = streetWorld.getExitPortalBounds();
-            ctx.drawWorldText("LEVEL 4 PORTAL", p.x + p.width * 0.5f, p.y + p.height + 16f, 1.15f, Color.SCARLET);
+            ctx.drawWorldText("LEVEL 3 PORTAL", p.x + p.width * 0.5f, p.y + p.height + 16f, 1.15f, Color.SCARLET);
             if (streetWorld.isNearExitPortal(ctx.getPlayer())) {
-                ctx.drawWorldText("[" + interactKey + "] Enter Grotesque Heart (Level 4)",
+                ctx.drawWorldText("[" + interactKey + "] Enter Land Battleship (Level 3)",
                     p.x + p.width * 0.5f, p.y + p.height + 34f, 1.05f, Color.GOLD);
             }
         }

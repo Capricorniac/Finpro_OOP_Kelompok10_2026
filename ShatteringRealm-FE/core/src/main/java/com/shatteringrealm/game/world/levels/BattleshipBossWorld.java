@@ -309,6 +309,7 @@ public class BattleshipBossWorld extends GameWorld {
                 t.setRiseProgress(0f);
                 t.setPartState(BossPart.PartState.INACTIVE);
             }
+            destroyEnemiesOutsideBossArena();
             return;
         }
 
@@ -802,7 +803,12 @@ public class BattleshipBossWorld extends GameWorld {
         return bossArenaLocked ? (layout.bossArenaMaxX - 2f) : worldWidth;
     }
 
+    @Override
     public boolean isBossArenaLocked() { return bossArenaLocked; }
+    @Override
+    public boolean isInsideBossArena(float x, float y) {
+        return x >= layout.bossArenaMinX && x <= layout.bossArenaMaxX && y >= DECK_Y;
+    }
     public float getBossArenaMinX() { return layout.bossArenaMinX; }
     public float getBossCamX() { return layout.bossCamX; }
     public float getBossCamY() { return layout.bossCamY; }

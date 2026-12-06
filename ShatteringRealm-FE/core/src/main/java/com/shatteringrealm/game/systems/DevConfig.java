@@ -25,7 +25,47 @@ public final class DevConfig {
     // when true and booting directly into a level, spawn inside the boss arena
     public static boolean START_AT_BOSS = false;
 
+    public static final String DEV_PASSWORD = "BETA-TESTER-ONLY";
+    private static boolean devUnlocked = false;
+    private static boolean godMode = false;
+
     private DevConfig() {}
+
+    public static boolean isDevUnlocked() {
+        return isEnabled() && devUnlocked;
+    }
+
+    public static boolean tryUnlock(String password) {
+        if (!isEnabled()) return false;
+        String candidate = (password != null) ? password.trim() : "";
+        if (DEV_PASSWORD.equals(candidate)) {
+            devUnlocked = true;
+            return true;
+        }
+        return false;
+    }
+
+    public static void lockDevMode() {
+        devUnlocked = false;
+        godMode = false;
+    }
+
+    public static boolean isGodMode() {
+        return isDevUnlocked() && godMode;
+    }
+
+    public static void setGodMode(boolean enabled) {
+        godMode = isDevUnlocked() && enabled;
+    }
+
+    public static boolean toggleGodMode() {
+        if (!isDevUnlocked()) {
+            godMode = false;
+            return false;
+        }
+        godMode = !godMode;
+        return godMode;
+    }
 
     public static boolean isEnabled() {
         String prop = System.getProperty("dev.enabled");
@@ -43,8 +83,8 @@ public final class DevConfig {
             return switch (prop.trim().toLowerCase(Locale.ROOT)) {
                 case "training", "0" -> GameScreen.LevelType.TRAINING_ROOM;
                 case "1", "temple", "chinese", "chinese_temple" -> GameScreen.LevelType.CHINESE_TEMPLE;
-                case "2", "battleship", "ship", "battleship_boss" -> GameScreen.LevelType.BATTLESHIP_BOSS;
-                case "3", "plague", "doctor", "plague_street" -> GameScreen.LevelType.PLAGUE_STREET;
+                case "2", "plague", "doctor", "plague_street" -> GameScreen.LevelType.PLAGUE_STREET;
+                case "3", "battleship", "ship", "battleship_boss" -> GameScreen.LevelType.BATTLESHIP_BOSS;
                 case "4", "heart", "grotesque", "grotesque_heart" -> GameScreen.LevelType.GROTESQUE_HEART;
                 default -> START_LEVEL;
             };

@@ -325,6 +325,17 @@ public class Enemy extends CombatTarget {
         super.destroy();
     }
 
+    /**
+     * Silently removes this enemy without triggering death bursts or elite drops
+     * (used when purging corridor enemies upon locking a boss arena).
+     */
+    public void destroySilently() {
+        detonated = true;
+        pendingDeathBurst = false;
+        pendingEliteOrbDrop = false;
+        super.destroy();
+    }
+
     public boolean consumePendingDeathBurst() {
         if (!pendingDeathBurst) return false;
         pendingDeathBurst = false;

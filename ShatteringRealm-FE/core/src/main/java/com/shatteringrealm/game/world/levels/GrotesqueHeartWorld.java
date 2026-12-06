@@ -5,45 +5,47 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.shatteringrealm.game.entities.EntitySprite;
 import com.shatteringrealm.game.entities.bosses.HeartBoss;
-import com.shatteringrealm.game.entities.bosses.HeartBossSpec;
 import com.shatteringrealm.game.entities.enemies.Enemy;
-import com.shatteringrealm.game.entities.enemies.EnemySpec;
-import com.shatteringrealm.game.entities.enemies.EnemyType;
 import com.shatteringrealm.game.entities.hazards.DestructibleProp;
-import com.shatteringrealm.game.entities.hazards.DestructiblePropSpec;
 import com.shatteringrealm.game.entities.hazards.FallingStrikeHazard;
 import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
-import com.shatteringrealm.game.entities.hazards.TimedHazardSpec;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
-import com.shatteringrealm.game.systems.EnemyFactory;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import com.shatteringrealm.game.world.GameWorld;
+import com.shatteringrealm.game.world.generation.GrotesqueHeartLevelGenerator;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Random;
 
-// level 4: grotesque organic flesh-and-rib corridor and The Heart bullet-hell final boss
+// level 4: seeded grotesque organic flesh-and-rib corridor and The Heart bullet-hell final boss
 public class GrotesqueHeartWorld extends GameWorld {
 
     public static final float FLOOR_Y = PLATFORM_HEIGHT;
-    private static final float BOSS_ARENA_MIN_X = 1860f;
-    private static final float BOSS_ARENA_MAX_X = 2520f;
 
     private final Difficulty difficulty;
-    private final HeartBoss boss;
+    private final GrotesqueHeartLevelGenerator.GeneratedLayout layout;
+    private HeartBoss boss;
     private final List<Enemy> summonedEnemies = new ArrayList<>();
     private final List<FallingStrikeHazard> fleshyChunks = new ArrayList<>();
 
     private boolean bossArenaLocked = false;
     private float bgTime = 0f;
 
+    public GrotesqueHeartWorld() {
+        this(Difficulty.NORMAL, new Random().nextLong());
+    }
+
     public GrotesqueHeartWorld(Difficulty difficulty) {
+        this(difficulty, new Random().nextLong());
+    }
+
+    public GrotesqueHeartWorld(Difficulty difficulty, long seed) {
         platforms.clear();
         combatTargets.clear();
         hazards.clear();
@@ -52,127 +54,42 @@ public class GrotesqueHeartWorld extends GameWorld {
         enemies.clear();
 
         this.difficulty = (difficulty != null) ? difficulty : Difficulty.NORMAL;
-        this.worldWidth = 2560f;
         this.worldHeight = 420f;
         this.groundY = 0f;
         this.spawnX = 52f;
         this.spawnY = FLOOR_Y;
 
-        // flesh floor + right chamber wall
-        platforms.add(new Platform(0f, 0f, worldWidth, FLOOR_Y, false));
-        platforms.add(new Platform(BOSS_ARENA_MAX_X, FLOOR_Y, 24f, 380f, false));
-
-        // zone 1: grotesque bullet-hell corridor (x: 0..1860)
-        float hpScale = switch (this.difficulty) {
-            case EASY -> 0.80f;
-            case HARD -> 1.25f;
-            default -> 1.0f;
-        };
-        int dmgOffset = switch (this.difficulty) {
-            case EASY -> -2;
-            case HARD -> 4;
-            default -> 0;
-        };
-
-        EnemySpec acidSpitter = EnemyType.SPREAD_SHOOTER.toSpec(EntitySprite.ofStrip("textures/enemies/acid_spitter.png", 4))
-            .withName("Acid Spitter")
-            .withMaxHp(Math.max(20, Math.round(58 * hpScale)))
-            .withAttackDamage(Math.max(8, 15 + dmgOffset))
-            .withAttackCooldown(1.55f)
-            .withBodyColor(new Color(0.62f, 0.85f, 0.24f, 1f));
-
-        EnemySpec cystOrb = EnemyType.RING_DRONE.toSpec(EntitySprite.ofStrip("textures/enemies/cyst_orb.png", 4))
-            .withName("Cyst Orb")
-            .withMaxHp(Math.max(20, Math.round(48 * hpScale)))
-            .withAttackDamage(Math.max(8, 14 + dmgOffset))
-            .withAttackCooldown(2.05f)
-            .withBodyColor(new Color(0.88f, 0.34f, 0.56f, 1f));
-
-        EnemySpec fleshCrawler = EnemyType.MELEE_BRUISER.toSpec(EntitySprite.ofStrip("textures/enemies/flesh_crawler.png", 4))
-            .withName("Flesh Crawler")
-            .withMaxHp(Math.max(25, Math.round(62 * hpScale)))
-            .withMoveSpeed(92f)
-            .withAttackDamage(Math.max(8, 17 + dmgOffset))
-            .withBodyColor(new Color(0.78f, 0.24f, 0.34f, 1f));
-
-        EnemySpec bileBloater = EnemyType.KAMIKAZE_RUSHER.toSpec(EntitySprite.ofStrip("textures/enemies/bile_bloater.png", 4))
-            .withName("Bile Bloater")
-            .withMaxHp(Math.max(15, Math.round(32 * hpScale)))
-            .withMoveSpeed(120f)
-            .withAttackDamage(Math.max(8, 17 + dmgOffset))
-            .withBodyColor(new Color(0.72f, 0.78f, 0.22f, 1f));
-
-        EnemySpec marrowBombardier = EnemyType.HEAVY_BOMBARDIER.toSpec(EntitySprite.ofStrip("textures/enemies/marrow_bombardier.png", 4))
-            .withName("Marrow Bombardier")
-            .withMaxHp(Math.max(40, Math.round(92 * hpScale)))
-            .withAttackDamage(Math.max(10, 19 + dmgOffset))
-            .withAttackCooldown(2.15f)
-            .withBodyColor(new Color(0.76f, 0.66f, 0.54f, 1f));
-
-        // rib-bone one-way platforms through corridor
-        platforms.add(new Platform(240f, 62f, 110f, 10f, true));
-        platforms.add(new Platform(520f, 78f, 130f, 10f, true));
-        platforms.add(new Platform(820f, 64f, 125f, 10f, true));
-        platforms.add(new Platform(1120f, 84f, 140f, 10f, true));
-        platforms.add(new Platform(1440f, 68f, 130f, 10f, true));
-        platforms.add(new Platform(1660f, 94f, 105f, 10f, true));
-
-        addEnemy(EnemyFactory.createEnemy(acidSpitter, 310f, FLOOR_Y, 200f, 430f));
-        addEnemy(EnemyFactory.createEnemy(cystOrb, 580f, 90f, 480f, 740f));
-        addEnemy(EnemyFactory.createEnemy(fleshCrawler, 690f, FLOOR_Y, 560f, 840f));
-        addEnemy(EnemyFactory.createEnemy(bileBloater, 940f, FLOOR_Y, 820f, 1120f));
-        addEnemy(EnemyFactory.createEnemy(acidSpitter, 1170f, 94f, 1100f, 1320f));
-        addEnemy(EnemyFactory.createEnemy(cystOrb, 1380f, FLOOR_Y, 1240f, 1520f));
-        addEnemy(EnemyFactory.createEnemy(marrowBombardier, 1590f, FLOOR_Y, 1440f, 1780f));
-        addEnemy(EnemyFactory.createEnemy(fleshCrawler, 1700f, FLOOR_Y, 1540f, 1820f));
-
-        TimedHazardSpec bileGeyser = TimedHazardSpec.jetEmitter(EntitySprite.ofStrip("textures/hazards/bile_geyser.png", 4))
-            .withDamage(16)
-            .withAccentColor(new Color(0.68f, 0.90f, 0.22f, 1f));
-        TimedHazardSpec tendrilBarrier = TimedHazardSpec.beamBarrier(EntitySprite.ofStrip("textures/hazards/tendril_barrier.png", 4))
-            .withDamage(20)
-            .withAccentColor(new Color(0.88f, 0.18f, 0.28f, 1f));
-        hazards.add(new TimedHazard(bileGeyser, 430f, FLOOR_Y, 0.2f));
-        hazards.add(new TimedHazard(tendrilBarrier, 980f, FLOOR_Y, 1.0f));
-        hazards.add(new TimedHazard(bileGeyser, 1320f, FLOOR_Y, 0.5f));
-
-        DestructiblePropSpec pustule = DestructiblePropSpec.explosive(EntitySprite.ofStrip("textures/props/volatile_pustule.png", 3))
-            .withName("Volatile Pustule")
-            .withBodyColor(new Color(0.84f, 0.24f, 0.32f, 1f));
-        DestructiblePropSpec marrowSac = DestructiblePropSpec.supplyDrop(EntitySprite.ofStrip("textures/props/marrow_sac.png", 3))
-            .withName("Marrow Sac")
-            .withHealAmount(40)
-            .withBodyColor(new Color(0.82f, 0.68f, 0.54f, 1f));
-        combatTargets.add(new DestructibleProp(pustule, 495f, FLOOR_Y));
-        combatTargets.add(new DestructibleProp(pustule, 1370f, FLOOR_Y));
-        combatTargets.add(new DestructibleProp(marrowSac, 1790f, FLOOR_Y));
-
-        jumpPads.add(new JumpPad(1040f, FLOOR_Y, 26f, 8f, 470f, EntitySprite.ofStrip("textures/props/flesh_spring.png", 3)));
-
-        // zone 2: sanctum of The Heart (two tiers of rib platforms + mobility pads around center heart)
-        platforms.add(new Platform(BOSS_ARENA_MIN_X + 60f, 66f, 110f, 10f, true));
-        platforms.add(new Platform(BOSS_ARENA_MIN_X + 490f, 66f, 110f, 10f, true));
-        platforms.add(new Platform(BOSS_ARENA_MIN_X + 265f, 74f, 130f, 10f, true));
-        platforms.add(new Platform(BOSS_ARENA_MIN_X + 145f, 122f, 110f, 10f, true));
-        platforms.add(new Platform(BOSS_ARENA_MIN_X + 405f, 122f, 110f, 10f, true));
-
-        jumpPads.add(new JumpPad(BOSS_ARENA_MIN_X + 36f, FLOOR_Y, 24f, 8f, 430f, EntitySprite.ofStrip("textures/props/flesh_spring.png", 3)));
-        jumpPads.add(new JumpPad(BOSS_ARENA_MIN_X + 598f, FLOOR_Y, 24f, 8f, 430f, EntitySprite.ofStrip("textures/props/flesh_spring.png", 3)));
-
-        HeartBossSpec heartSpec = HeartBossSpec.theHeart(
-            this.difficulty, EntitySprite.ofStrip("textures/bosses/the_heart.png", 4)
-        ).withMinionSprites(
-            EntitySprite.ofStrip("textures/hazards/fleshy_chunk.png", 3),
-            EntitySprite.ofStrip("textures/enemies/flesh_crawler.png", 4)
-        );
-        this.boss = new HeartBoss(heartSpec, FLOOR_Y, BOSS_ARENA_MIN_X, BOSS_ARENA_MAX_X);
-        combatTargets.add(this.boss);
+        this.layout = GrotesqueHeartLevelGenerator.generate(this, this.difficulty, seed);
+        this.worldWidth = layout.worldWidth;
     }
 
-    private void addEnemy(Enemy enemy) {
+    public void addPlatform(Platform platform) {
+        if (platform != null) platforms.add(platform);
+    }
+
+    public void addHazard(TimedHazard hazard) {
+        if (hazard != null) hazards.add(hazard);
+    }
+
+    public void addJumpPad(JumpPad jumpPad) {
+        if (jumpPad != null) jumpPads.add(jumpPad);
+    }
+
+    public void addProp(DestructibleProp prop) {
+        if (prop != null) combatTargets.add(prop);
+    }
+
+    public void addEnemy(Enemy enemy) {
         if (enemy != null) {
             enemies.add(enemy);
             combatTargets.add(enemy);
+        }
+    }
+
+    public void setBoss(HeartBoss boss) {
+        if (boss != null) {
+            this.boss = boss;
+            combatTargets.add(boss);
         }
     }
 
@@ -183,9 +100,10 @@ public class GrotesqueHeartWorld extends GameWorld {
     }
 
     public void updateEncounter(float dt, Player player, ProjectileManager pm) {
-        if (!bossArenaLocked && player != null && player.getX() >= BOSS_ARENA_MIN_X + 28f) {
+        if (!bossArenaLocked && player != null && player.getX() >= layout.bossArenaMinX + 28f) {
             bossArenaLocked = true;
             boss.activate();
+            destroyEnemiesOutsideBossArena();
         }
 
         // prune defeated summons first so active summon cap only tracks living threats
@@ -339,7 +257,7 @@ public class GrotesqueHeartWorld extends GameWorld {
             if (tendrilFrames != null && tendrilFrames.length > 0) {
                 for (float tx = 60f; tx < worldWidth - 60f; tx += 155f) {
                     int tIdx = Math.floorMod((int) (bgTime * 5f + tx * 0.03f), tendrilFrames.length);
-                    float yOff = (tx >= BOSS_ARENA_MIN_X) ? 318f : 236f;
+                    float yOff = (tx >= layout.bossArenaMinX) ? 318f : 236f;
                     batch.draw(tendrilFrames[tIdx], tx, yOff, 20f, 60f);
                 }
             }
@@ -393,17 +311,17 @@ public class GrotesqueHeartWorld extends GameWorld {
 
     @Override
     public float getMinPlayerX() {
-        return bossArenaLocked ? (BOSS_ARENA_MIN_X + 2f) : 0f;
+        return bossArenaLocked ? (layout.bossArenaMinX + 2f) : 0f;
     }
 
     @Override
     public float getMaxPlayerX() {
-        return bossArenaLocked ? (BOSS_ARENA_MAX_X - 2f) : worldWidth;
+        return bossArenaLocked ? (layout.bossArenaMaxX - 2f) : worldWidth;
     }
 
     @Override
     public String getZoneName(float playerX, float playerY) {
-        if (bossArenaLocked || playerX >= BOSS_ARENA_MIN_X) {
+        if (bossArenaLocked || playerX >= layout.bossArenaMinX) {
             return "Viscera Sanctum - Core of The Heart";
         }
         return "Grotesque Mire - Fleshy Corridor";
@@ -412,8 +330,18 @@ public class GrotesqueHeartWorld extends GameWorld {
     public HeartBoss getBoss() { return boss; }
     public List<Enemy> getSummonedEnemies() { return summonedEnemies; }
     public List<FallingStrikeHazard> getFleshyChunks() { return fleshyChunks; }
+    @Override
     public boolean isBossArenaLocked() { return bossArenaLocked; }
-    public float getBossCamX() { return (BOSS_ARENA_MIN_X + BOSS_ARENA_MAX_X) * 0.5f; }
-    public float getBossCamY() { return 195f; }
-    public float getBossZoom() { return 1.32f; }
+    @Override
+    public boolean isInsideBossArena(float x, float y) {
+        return x >= layout.bossArenaMinX && x <= layout.bossArenaMaxX;
+    }
+    public long getRunSeed() { return layout.seed; }
+    public String getSeedLabel() { return String.format("#%06X", layout.seed & 0xFFFFFFL); }
+    public List<String> getChosenModules() { return layout.chosenModules; }
+    public float getBossArenaMinX() { return layout.bossArenaMinX; }
+    public float getBossArenaMaxX() { return layout.bossArenaMaxX; }
+    public float getBossCamX() { return layout.bossCamX; }
+    public float getBossCamY() { return layout.bossCamY; }
+    public float getBossZoom() { return layout.bossZoom; }
 }

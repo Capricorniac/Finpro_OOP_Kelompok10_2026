@@ -16,7 +16,7 @@ import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
 import com.shatteringrealm.game.world.levels.BattleshipBossWorld;
 
-// land battleship boss level state (level 2)
+// land battleship boss level state (level 3)
 public class BattleshipBossState implements LevelState {
     private final Difficulty initialDifficulty;
     private BattleshipBossWorld bossWorld;
@@ -102,7 +102,7 @@ public class BattleshipBossState implements LevelState {
     public void onInteract(LevelContext ctx) {
         if (bossWorld == null || ctx == null) return;
         if (bossWorld.isExitPortalActive() && bossWorld.isNearExitPortal(ctx.getPlayer())) {
-            ctx.transitionToNextLevel(new PlagueStreetState(GameSettings.getInstance().getDifficulty()));
+            ctx.transitionToNextLevel(new GrotesqueHeartState(GameSettings.getInstance().getDifficulty()));
         }
     }
 
@@ -129,9 +129,9 @@ public class BattleshipBossState implements LevelState {
         if (bossWorld.isBossDefeated() && !upgradeOffered) {
             upgradeOffered = true;
             ctx.showBanner("VICTORY",
-                "Command Bridge destroyed! Choose your upgrade, then enter the portal to Level 3.",
+                "Command Bridge destroyed! Choose your upgrade, then enter the portal to Level 4.",
                 4.2f, null, 0f);
-            ctx.openUpgradeSelect(2);
+            ctx.openUpgradeSelect(3);
         }
     }
 
@@ -227,7 +227,7 @@ public class BattleshipBossState implements LevelState {
     @Override
     public String getRunInfoText(GameSettings settings) {
         if (bossWorld == null) return "";
-        return "  -  " + settings.getDifficulty().getDisplayName() + "  -  Seed: " + bossWorld.getSeedLabel();
+        return "  -  Level 3  -  " + settings.getDifficulty().getDisplayName() + "  -  Seed: " + bossWorld.getSeedLabel();
     }
 
     @Override
@@ -273,9 +273,9 @@ public class BattleshipBossState implements LevelState {
 
         if (bossWorld.isExitPortalActive()) {
             Rectangle p = bossWorld.getExitPortalBounds();
-            ctx.drawWorldText("LEVEL 3 PORTAL", p.x + p.width * 0.5f, p.y + p.height + 16f, 1.15f, Color.VIOLET);
+            ctx.drawWorldText("LEVEL 4 PORTAL", p.x + p.width * 0.5f, p.y + p.height + 16f, 1.15f, Color.VIOLET);
             if (bossWorld.isNearExitPortal(ctx.getPlayer())) {
-                ctx.drawWorldText("[" + interactKey + "] Enter Plague Street (Level 3)",
+                ctx.drawWorldText("[" + interactKey + "] Enter Grotesque Heart (Level 4)",
                     p.x + p.width * 0.5f, p.y + p.height + 36f, 1.35f, Color.WHITE);
             }
         }

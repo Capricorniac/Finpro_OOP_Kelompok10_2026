@@ -54,101 +54,101 @@ public enum WeaponBuff {
         25, 4
     ),
 
-    // level 2: land battleship (+30 max hp, +5 atk)
-    BOW_L2_INCENDIARY_WARHEADS(
-        2, WeaponType.BOW, "Incendiary Warheads",
-        "Charged arrows detonate in an AoE blast on hit (+30 HP, +5 ATK)",
-        30, 5
-    ),
-    BOW_L2_HYDRAULIC_DRAW(
-        2, WeaponType.BOW, "Hydraulic Draw",
-        "Draw and charge your bow 35% faster (+30 HP, +5 ATK)",
-        30, 5
-    ),
-    BOW_L2_ARMOR_PIERCING(
-        2, WeaponType.BOW, "Armor-Piercing Bolts",
-        "Max-charge arrows cut through destructible bullets intact (+30 HP, +5 ATK)",
-        30, 5
-    ),
-
-    BLADES_L2_SPARK_SHREDDER(
-        2, WeaponType.DUAL_BLADES, "Spark-Shredder",
-        "3rd combo finisher triggers an explosive shock burst (+30 HP, +5 ATK)",
-        30, 5
-    ),
-    BLADES_L2_OVERCLOCKED_EDGE(
-        2, WeaponType.DUAL_BLADES, "Overclocked Edge",
-        "Slash 25% faster between Dual Blades strikes (+30 HP, +5 ATK)",
-        30, 5
-    ),
-    BLADES_L2_REINFORCED_GUARD(
-        2, WeaponType.DUAL_BLADES, "Reinforced Guard",
-        "Widen slash reach (+10) for easier melee and parries (+30 HP, +5 ATK)",
-        30, 5
-    ),
-
-    AXE_L2_ARTILLERY_IMPACT(
-        2, WeaponType.WAR_AXE, "Artillery Impact",
-        "Axe hits trigger an explosive artillery blast AoE (+30 HP, +5 ATK)",
-        30, 5
-    ),
-    AXE_L2_STEAM_CLEAVE(
-        2, WeaponType.WAR_AXE, "Steam-Powered Cleave",
-        "Swing cooldown reduced by 25% (+30 HP, +5 ATK)",
-        30, 5
-    ),
-    AXE_L2_BULKHEAD_PARRY(
-        2, WeaponType.WAR_AXE, "Bulkhead Parry",
-        "Wider perfect-parry sweetspot & +12 HP on perfect parry (+30 HP, +5 ATK)",
-        30, 5
-    ),
-
-    // level 3: plague street (+35 max hp, +6 atk)
+    // level 2: plague street (+30 max hp, +5 atk)
     BOW_L3_PLAGUE_ARROWS(
-        3, WeaponType.BOW, "Plague-Tipped Arrows",
-        "Arrows inflict Plague DOT: 3 dmg/s over 4s (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.BOW, "Plague-Tipped Arrows",
+        "Arrows inflict Plague DOT: 3 dmg/s over 4s (+30 HP, +5 ATK)",
+        30, 5
     ),
     BOW_L3_SHADOW_VOLLEY(
-        3, WeaponType.BOW, "Shadow Volley",
-        "Fire +1 extra arrow & light homing on max-charge shots (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.BOW, "Shadow Volley",
+        "Fire +1 extra arrow & light homing on max-charge shots (+30 HP, +5 ATK)",
+        30, 5
     ),
     BOW_L3_LEECH_TINCTURE(
-        3, WeaponType.BOW, "Leech Tincture",
-        "Killing an enemy restores +12 HP (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.BOW, "Leech Tincture",
+        "Killing an enemy restores +12 HP (+30 HP, +5 ATK)",
+        30, 5
     ),
 
     BLADES_L3_PLAGUE_FANG(
-        3, WeaponType.DUAL_BLADES, "Serrated Plague Fang",
-        "Hits stack Plague DOT up to 5x: 2 to 10 dmg/s (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.DUAL_BLADES, "Serrated Plague Fang",
+        "Hits stack Plague DOT up to 5x: 2 to 10 dmg/s (+30 HP, +5 ATK)",
+        30, 5
     ),
     BLADES_L3_SHADOW_TWIN(
-        3, WeaponType.DUAL_BLADES, "Shadow Twin",
-        "Strikes summon a phantom echo for +35% bonus damage (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.DUAL_BLADES, "Shadow Twin",
+        "Strikes summon a phantom echo for +35% bonus damage (+30 HP, +5 ATK)",
+        30, 5
     ),
     BLADES_L3_SANGUINE_DRAUGHT(
-        3, WeaponType.DUAL_BLADES, "Sanguine Draught",
-        "Killing an enemy restores +15 HP (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.DUAL_BLADES, "Sanguine Draught",
+        "Killing an enemy restores +15 HP (+30 HP, +5 ATK)",
+        30, 5
     ),
 
     AXE_L3_ROTTING_CLEAVER(
-        3, WeaponType.WAR_AXE, "Rotting Cleaver",
-        "Cleaves inflict heavy Plague DOT: 8 dmg/s over 4s (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.WAR_AXE, "Rotting Cleaver",
+        "Cleaves inflict heavy Plague DOT: 8 dmg/s over 4s (+30 HP, +5 ATK)",
+        30, 5
     ),
     AXE_L3_REAPERS_EXECUTION(
-        3, WeaponType.WAR_AXE, "Reaper's Execution",
-        "Deal +40% melee damage to targets below 50% HP (+35 HP, +6 ATK)",
-        35, 6
+        2, WeaponType.WAR_AXE, "Reaper's Execution",
+        "Deal +40% melee damage to targets below 50% HP (+30 HP, +5 ATK)",
+        30, 5
     ),
     AXE_L3_BLOODLETTING_EDGE(
-        3, WeaponType.WAR_AXE, "Bloodletting Edge",
-        "Every axe strike restores +6 HP (+35 HP, +6 ATK)",
+        2, WeaponType.WAR_AXE, "Bloodletting Edge",
+        "Every axe strike restores +6 HP (+30 HP, +5 ATK)",
+        30, 5
+    ),
+
+    // level 3: land battleship (+35 max hp, +6 atk)
+    BOW_L2_INCENDIARY_WARHEADS(
+        3, WeaponType.BOW, "Incendiary Warheads",
+        "Charged arrows detonate in an AoE blast on hit (+35 HP, +6 ATK)",
+        35, 6
+    ),
+    BOW_L2_HYDRAULIC_DRAW(
+        3, WeaponType.BOW, "Hydraulic Draw",
+        "Draw and charge your bow 35% faster (+35 HP, +6 ATK)",
+        35, 6
+    ),
+    BOW_L2_ARMOR_PIERCING(
+        3, WeaponType.BOW, "Armor-Piercing Bolts",
+        "Max-charge arrows cut through destructible bullets intact (+35 HP, +6 ATK)",
+        35, 6
+    ),
+
+    BLADES_L2_SPARK_SHREDDER(
+        3, WeaponType.DUAL_BLADES, "Spark-Shredder",
+        "3rd combo finisher triggers an explosive shock burst (+35 HP, +6 ATK)",
+        35, 6
+    ),
+    BLADES_L2_OVERCLOCKED_EDGE(
+        3, WeaponType.DUAL_BLADES, "Overclocked Edge",
+        "Slash 25% faster between Dual Blades strikes (+35 HP, +6 ATK)",
+        35, 6
+    ),
+    BLADES_L2_REINFORCED_GUARD(
+        3, WeaponType.DUAL_BLADES, "Reinforced Guard",
+        "Widen slash reach (+10) for easier melee and parries (+35 HP, +6 ATK)",
+        35, 6
+    ),
+
+    AXE_L2_ARTILLERY_IMPACT(
+        3, WeaponType.WAR_AXE, "Artillery Impact",
+        "Axe hits trigger an explosive artillery blast AoE (+35 HP, +6 ATK)",
+        35, 6
+    ),
+    AXE_L2_STEAM_CLEAVE(
+        3, WeaponType.WAR_AXE, "Steam-Powered Cleave",
+        "Swing cooldown reduced by 25% (+35 HP, +6 ATK)",
+        35, 6
+    ),
+    AXE_L2_BULKHEAD_PARRY(
+        3, WeaponType.WAR_AXE, "Bulkhead Parry",
+        "Wider perfect-parry sweetspot & +12 HP on perfect parry (+35 HP, +6 ATK)",
         35, 6
     );
 
@@ -198,8 +198,8 @@ public enum WeaponBuff {
 
     public static String getRealmTitle(int levelIndex) {
         return switch (Math.max(1, Math.min(3, levelIndex))) {
-            case 2 -> "BATTLESHIP MODS";
-            case 3 -> "PLAGUE ALCHEMY";
+            case 2 -> "PLAGUE ALCHEMY";
+            case 3 -> "BATTLESHIP MODS";
             default -> "TEMPLE BLESSINGS";
         };
     }
