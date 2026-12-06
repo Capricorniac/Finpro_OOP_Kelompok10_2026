@@ -15,20 +15,17 @@ public class PlayerProgressService {
     }
 
     public PlayerProgress saveOrUpdateProgress(PlayerProgress incoming) {
-        String weapon = (incoming.getSelectedWeapon() == null || incoming.getSelectedWeapon().isBlank())
-                ? "DEFAULT_WEAPON"
-                : incoming.getSelectedWeapon();
-        incoming.setSelectedWeapon(weapon);
+        String weapon = (incoming.getSelectedWeapon() != null && !incoming.getSelectedWeapon().isBlank())
+                ? incoming.getSelectedWeapon()
+                : null;
 
-        return repository.findByPlayerId(incoming.getPlayerId())
-                .map(existing -> {
-                    existing.setScore(Math.max(existing.getScore(), incoming.getScore()));
-                    existing.setLevel(Math.max(existing.getLevel(), incoming.getLevel()));
-                    existing.setStage(Math.max(existing.getStage(), incoming.getStage()));
-                    existing.setSelectedWeapon(weapon);
-                    return repository.save(existing);
-                })
-                .orElseGet(() -> repository.save(incoming));
+        return repository.upsertProgress(
+                incoming.getPlayerId(),
+                weapon,
+                incoming.getScore(),
+                incoming.getLevel(),
+                incoming.getStage()
+        );
     }
 
     public Optional<PlayerProgress> getProgressByPlayerId(String playerId) {
