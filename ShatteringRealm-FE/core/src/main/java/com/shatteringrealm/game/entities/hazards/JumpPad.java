@@ -18,10 +18,11 @@ public class JumpPad {
     private final float width;
     private final float height;
     private final float launchVelocity;
-    private final EntitySprite entitySprite;
+    private EntitySprite entitySprite;
 
     private float cooldownTimer = 0f;
     private float animTimer = 0f;
+    private float idleTime = 0f;
     private final Rectangle bounds = new Rectangle();
 
     public JumpPad(float x, float y) {
@@ -46,6 +47,7 @@ public class JumpPad {
     }
 
     public void update(float dt) {
+        idleTime += dt;
         if (cooldownTimer > 0f) cooldownTimer = Math.max(0f, cooldownTimer - dt);
         if (animTimer > 0f) animTimer = Math.max(0f, animTimer - dt);
     }
@@ -72,13 +74,27 @@ public class JumpPad {
         return entitySprite;
     }
 
+    public void setSpriteIfNone(EntitySprite sprite) {
+        if ((entitySprite == null || entitySprite.getSpriteKey() == null) && sprite != null) {
+            this.entitySprite = sprite;
+        }
+    }
+
     public void renderSprite(SpriteBatch batch) {
         if (batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region;
+        if (entitySprite.getFrameCount() >= 3) {
+            int frameIdx = (animTimer > 0f) ? 2 : (((int) (idleTime * 4.5f)) % 2);
+            region = entitySprite.resolveFrame(frameIdx);
+        } else {
+            region = entitySprite.resolve();
+        }
         if (region == null) return;
 
         float lift = (animTimer > 0f) ? 4f * (animTimer / COOLDOWN) : 0f;
-        batch.draw(region, x, y, width, height + lift);
+        float drawW = width + 6f;
+        float drawH = Math.max(height + 6f, 15f) + lift;
+        batch.draw(region, x - (drawW - width) * 0.5f, y, drawW, drawH);
     }
 
     public void renderDebug(ShapeRenderer sr) {

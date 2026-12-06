@@ -9,6 +9,8 @@ import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.bosses.BossPart;
 import com.shatteringrealm.game.entities.hazards.FallingStrikeHazard;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
@@ -37,6 +39,22 @@ public class BattleshipBossState implements LevelState {
     @Override
     public GameWorld getWorld() {
         return bossWorld;
+    }
+
+    @Override
+    public String getDesiredMusicTrack() {
+        if (bossWorld == null || !bossWorld.isBossArenaLocked() || bossWorld.isBossDefeated()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        BattleshipBossWorld.BossPhase phase = bossWorld.getBossPhase();
+        if (phase == BattleshipBossWorld.BossPhase.PHASE_2_BRIDGE
+            || phase == BattleshipBossWorld.BossPhase.BRIDGE_DESTROYING) {
+            return AssetsManager.MUSIC_PHASE3;
+        }
+        if (phase != BattleshipBossWorld.BossPhase.NOT_STARTED) {
+            return AssetsManager.MUSIC_PHASE2;
+        }
+        return AssetsManager.MUSIC_PHASE1;
     }
 
     @Override
@@ -71,6 +89,9 @@ public class BattleshipBossState implements LevelState {
         BattleshipBossWorld.StoryEvent storyEvent = bossWorld.pollStoryEvent(ctx.getPlayer());
         if (storyEvent != null) {
             ctx.showBanner(storyEvent.speaker, storyEvent.text, 4.4f, storyEvent.onomatopoeia, 2.4f);
+            if (storyEvent.onomatopoeia != null) {
+                AudioManager.getInstance().playSound(AssetsManager.SFX_SHIP_HORN, 0.90f, 1.0f, 0f);
+            }
             if (storyEvent.shakeDuration > 0f) {
                 ctx.triggerScreenShake(storyEvent.shakeDuration, storyEvent.shakeIntensity);
             }
@@ -95,7 +116,7 @@ public class BattleshipBossState implements LevelState {
         if (bossWorld.consumePendingClearProjectiles()) {
             ctx.getProjectileManager().clear();
             ctx.showBanner("CAPTAIN (COMMAND BRIDGE)",
-                "[Placeholder] Tch—this isn't over! We'll meet in the next realm!!",
+                "Tch—this isn't over! We'll meet in the next realm!!",
                 3.2f, null, 0f);
         }
 
@@ -206,7 +227,7 @@ public class BattleshipBossState implements LevelState {
     @Override
     public String getRunInfoText(GameSettings settings) {
         if (bossWorld == null) return "";
-        return "   |   " + settings.getDifficulty().getDisplayName() + "   |   Seed: " + bossWorld.getSeedLabel();
+        return "  -  " + settings.getDifficulty().getDisplayName() + "  -  Seed: " + bossWorld.getSeedLabel();
     }
 
     @Override

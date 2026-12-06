@@ -27,7 +27,7 @@ public class TimedHazard {
     private final float height;
     private final TimedHazardSpec spec;
     private final HazardType type;
-    private final EntitySprite entitySprite;
+    private EntitySprite entitySprite;
     private final int damage;
 
     private final float idleDuration;
@@ -125,12 +125,44 @@ public class TimedHazard {
         return entitySprite;
     }
 
+    public void setSpriteIfNone(EntitySprite sprite) {
+        if ((entitySprite == null || !entitySprite.hasSprite() && entitySprite.getSpriteKey() == null)
+            && sprite != null) {
+            this.entitySprite = sprite;
+        }
+    }
+
+    public HazardType getType() {
+        return type;
+    }
+
     public TimedHazardSpec getSpec() {
         return spec;
     }
 
     public void renderSprite(SpriteBatch batch) {
         if (batch == null) return;
+        if (entitySprite.getFrameCount() >= 4) {
+            TextureRegion region;
+            if (state == State.IDLE) {
+                region = entitySprite.resolveFrame(0);
+                batch.setColor(Color.WHITE);
+            } else if (state == State.TELEGRAPH) {
+                region = entitySprite.resolveFrame(1);
+                float pulse = 0.88f + 0.12f * (float) Math.sin(timer * 18f);
+                batch.setColor(1f, pulse, pulse, 1f);
+            } else {
+                int flameIdx = (((int) (timer * 12f)) % 2 == 0) ? 2 : 3;
+                region = entitySprite.resolveFrame(flameIdx);
+                batch.setColor(Color.WHITE);
+            }
+            if (region != null) {
+                batch.draw(region, x, y, width, height);
+                batch.setColor(Color.WHITE);
+                return;
+            }
+        }
+
         TextureRegion region = entitySprite.resolve();
         if (region == null) return;
 

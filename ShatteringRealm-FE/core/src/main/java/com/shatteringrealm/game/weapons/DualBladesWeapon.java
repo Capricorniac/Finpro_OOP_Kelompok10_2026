@@ -1,13 +1,18 @@
 package com.shatteringrealm.game.weapons;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
+import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 
 import java.util.ArrayList;
@@ -92,6 +97,14 @@ public class DualBladesWeapon implements Weapon {
         cooldownTimer = cooldown * cooldownMultiplier;
         swingTimer = SWING_DURATION;
         comboResetTimer = COMBO_RESET_TIME;
+
+        String daggerSfx = switch (comboStep) {
+            case 2 -> AssetsManager.SFX_DAGGER_HIT_2;
+            case 3 -> AssetsManager.SFX_DAGGER_DOUBLE_HIT;
+            default -> AssetsManager.SFX_DAGGER_HIT_1;
+        };
+        float pitch = (comboStep == 3) ? 1.04f : MathUtils.random(0.96f, 1.05f);
+        AudioManager.getInstance().playSound(daggerSfx, 0.80f, pitch, 0f);
         handleProjectileSlash(player, projectileManager);
 
         if (shockwaveOnFinisher && comboStep == 3 && projectileManager != null) {
@@ -161,25 +174,60 @@ public class DualBladesWeapon implements Weapon {
     }
 
     @Override
+    public void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
+        if (player == null) return;
+        AssetsManager assets = AssetsManager.getInstance();
+        if (batch != null && assets.hasIntegratedPlayerSprites(WeaponType.DUAL_BLADES)) {
+            return;
+        }
+        TextureRegion bladesTex = assets.getWeaponRegion(WeaponType.DUAL_BLADES);
+        if (batch == null || bladesTex == null) {
+            return;
+        }
+
+        boolean facingRight = player.isFacingRight();
+        float size = 18f;
+        float origin = size / 2f;
+        float scaleX = facingRight ? 1f : -1f;
+        float lunge = 0f;
+        float rotation;
+        if (swingTimer > 0f) {
+            float t = 1f - (swingTimer / SWING_DURATION);
+            float baseSwing = switch (comboStep) {
+                case 2 -> -45f + 115f * t;
+                case 3 -> 75f - 165f * t;
+                default -> 55f - 125f * t;
+            };
+            rotation = facingRight ? baseSwing : -baseSwing;
+            lunge = (facingRight ? 6f : -6f) * (1f - Math.abs(0.5f - t));
+        } else {
+            rotation = facingRight ? -18f : 18f;
+        }
+
+        float cx = player.getX() + (facingRight ? 6f : -6f) + lunge;
+        float cy = player.getY() + Player.HEIGHT * 0.45f;
+
+        batch.begin();
+        batch.setColor(isAttacking() && comboStep == 3 ? Color.GOLD : Color.WHITE);
+        batch.draw(
+            bladesTex,
+            cx - origin, cy - origin,
+            origin, origin,
+            size, size,
+            scaleX, 1f,
+            rotation
+        );
+        batch.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    @Override
     public void renderDebug(ShapeRenderer sr, Player player) {
-        if (sr == null || player == null) return;
+        // Colored hitbox/hurtbox debug shapes intentionally removed
+    }
 
-        // extended dash phase aura while upgraded dash i-frames are active
-        if (dashUpgradeUnlocked && player.isDashGrantsIFrames() && player.getDashIFrameTimer() > 0f) {
-            Rectangle b = player.getBounds();
-            sr.begin(ShapeRenderer.ShapeType.Line);
-            sr.setColor(Color.CYAN);
-            sr.rect(b.x - 2f, b.y - 2f, b.width + 4f, b.height + 4f);
-            sr.end();
-        }
-
-        Rectangle slash = getMeleeHitbox(player);
-        if (slash != null) {
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            sr.setColor(comboStep == 3 ? Color.GOLD : Color.CYAN);
-            sr.rect(slash.x, slash.y, slash.width, slash.height);
-            sr.end();
-        }
+    public float getSwingProgress() {
+        return swingTimer > 0f ? 1f - (swingTimer / SWING_DURATION) : 0f;
     }
 
     // buff & combo getters

@@ -157,15 +157,7 @@ public class PlagueMinion extends CombatTarget {
     }
 
     public void renderTelegraphs(ShapeRenderer sr) {
-        if (!active || sr == null || kind != Kind.INFECTED_VILLAGER) return;
-        if (telegraphTimer > 0f) {
-            sr.begin(ShapeRenderer.ShapeType.Line);
-            sr.setColor(Color.RED);
-            float reach = 52f;
-            float sx = facingRight ? (x + width) : (x - reach);
-            sr.rect(sx, y + 2f, reach, height - 4f);
-            sr.end();
-        }
+        // Colored melee lunge hitbox debug boxes intentionally removed
     }
 
     @Override
@@ -179,13 +171,44 @@ public class PlagueMinion extends CombatTarget {
     @Override
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region;
+        float drawW;
+        float drawH;
+        float drawY;
+        if (kind == Kind.INFECTED_DRAGON) {
+            region = entitySprite.resolveAnimated(stateTime, 10f);
+            drawW = 44f;
+            drawH = 28f;
+            drawY = y + (height - drawH) * 0.5f;
+        } else {
+            if (lungeTimer > 0f) {
+                region = entitySprite.resolveVariant("_attack", 2, 1);
+            } else if (telegraphTimer > 0f) {
+                region = entitySprite.resolveVariant("_attack", 2, 0);
+            } else {
+                region = entitySprite.resolveAnimated(stateTime, 8f);
+            }
+            if (region == null) {
+                region = entitySprite.resolveAnimated(stateTime, 8f);
+            }
+            drawW = 32f;
+            drawH = 32f;
+            drawY = y - 2f;
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        float drawX = facingRight ? dx : (dx + width);
-        float drawW = facingRight ? width : -width;
-        batch.draw(region, drawX, y, drawW, height);
+        float centerX = dx + width * 0.5f;
+        float drawX = facingRight ? (centerX - drawW * 0.5f) : (centerX + drawW * 0.5f);
+        float flipW = facingRight ? drawW : -drawW;
+
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.45f, 0.45f, 1f);
+        } else if (kind == Kind.INFECTED_VILLAGER && telegraphTimer > 0f) {
+            batch.setColor(1f, 0.72f, 0.65f, 1f);
+        }
+        batch.draw(region, drawX, drawY, flipW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

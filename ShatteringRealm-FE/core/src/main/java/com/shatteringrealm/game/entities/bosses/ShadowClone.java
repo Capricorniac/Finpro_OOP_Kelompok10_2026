@@ -168,22 +168,7 @@ public class ShadowClone extends CombatTarget {
     }
 
     public void renderTelegraphs(ShapeRenderer sr) {
-        if (!active || sr == null || mode != Mode.GROUND_MELEE) return;
-        if (telegraphTimer > 0f) {
-            sr.begin(ShapeRenderer.ShapeType.Line);
-            sr.setColor(Color.MAGENTA);
-            float reach = 20f;
-            float sx = facingRight ? (x + width) : (x - reach);
-            sr.rect(sx, y + 2f, reach, height - 4f);
-            sr.end();
-        } else if (meleeActiveTimer > 0f) {
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            sr.setColor(Color.SCARLET);
-            float reach = 20f;
-            float sx = facingRight ? (x + width) : (x - reach);
-            sr.rect(sx, y + 2f, reach, height - 4f);
-            sr.end();
-        }
+        // Colored melee hitbox debug boxes intentionally removed
     }
 
     @Override
@@ -197,13 +182,30 @@ public class ShadowClone extends CombatTarget {
     @Override
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region = null;
+        if (mode == Mode.W_SWEEP || meleeActiveTimer > 0f) {
+            region = entitySprite.resolveVariant("_attack", 2, 1);
+        } else if (telegraphTimer > 0f) {
+            region = entitySprite.resolveVariant("_attack", 2, 0);
+        }
+        if (region == null) {
+            region = entitySprite.resolveAnimated(stateTime, 8f);
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
-        float drawX = facingRight ? dx : (dx + width);
-        float drawW = facingRight ? width : -width;
-        batch.draw(region, drawX, y, drawW, height);
+        float drawW = 38f;
+        float drawH = 38f;
+        float centerX = dx + width * 0.5f;
+        float drawX = facingRight ? (centerX - drawW * 0.5f) : (centerX + drawW * 0.5f);
+        float flipW = facingRight ? drawW : -drawW;
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.55f, 0.85f, 1f);
+        } else {
+            batch.setColor(0.95f, 0.90f, 1f, 0.90f);
+        }
+        batch.draw(region, drawX, y - 2f, flipW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

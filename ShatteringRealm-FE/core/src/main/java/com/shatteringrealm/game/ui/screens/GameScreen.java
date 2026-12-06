@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -30,6 +31,7 @@ import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.state.BattleshipBossState;
 import com.shatteringrealm.game.patterns.state.ChineseTempleState;
 import com.shatteringrealm.game.patterns.state.GameState;
@@ -269,7 +271,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         updateCamera(0f, 1f);
 
         if (game.getAudioManager() != null) {
-            game.getAudioManager().fadeMusicTo(AssetsManager.MUSIC_PHASE1, 0.7f, true);
+            game.getAudioManager().fadeMusicTo(levelState.getDesiredMusicTrack(), 0.7f, true);
         }
     }
 
@@ -312,6 +314,9 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         world.renderTelegraphs(shapeRenderer);
         renderBlastVisuals();
         player.render(shapeRenderer, batch);
+        batch.begin();
+        projectileManager.render(batch);
+        batch.end();
         projectileManager.renderDebug(shapeRenderer);
 
         // --- UI & PROJECTED WORLD TEXT PASS ---
@@ -387,11 +392,13 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
 
         switch (overlayState) {
             case PAUSE -> {
-                if (up) menuIndex = (menuIndex - 1 + PAUSE_OPTIONS.length) % PAUSE_OPTIONS.length;
-                if (down) menuIndex = (menuIndex + 1) % PAUSE_OPTIONS.length;
+                if (up) { menuIndex = (menuIndex - 1 + PAUSE_OPTIONS.length) % PAUSE_OPTIONS.length; playUiTick(1.0f); }
+                if (down) { menuIndex = (menuIndex + 1) % PAUSE_OPTIONS.length; playUiTick(0.95f); }
                 if (esc) {
+                    playUiTick(0.85f);
                     overlayState = OverlayState.NONE;
                 } else if (confirm) {
+                    playUiTick(1.18f);
                     if (menuIndex == 0) {
                         overlayState = OverlayState.NONE;
                     } else {
@@ -402,11 +409,13 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                 }
             }
             case DIFFICULTY_SELECT -> {
-                if (up) menuIndex = (menuIndex - 1 + DIFFICULTY_OPTIONS.length) % DIFFICULTY_OPTIONS.length;
-                if (down) menuIndex = (menuIndex + 1) % DIFFICULTY_OPTIONS.length;
+                if (up) { menuIndex = (menuIndex - 1 + DIFFICULTY_OPTIONS.length) % DIFFICULTY_OPTIONS.length; playUiTick(1.0f); }
+                if (down) { menuIndex = (menuIndex + 1) % DIFFICULTY_OPTIONS.length; playUiTick(0.95f); }
                 if (esc) {
+                    playUiTick(0.85f);
                     overlayState = OverlayState.NONE;
                 } else if (confirm) {
+                    playUiTick(1.18f);
                     if (menuIndex < 3) {
                         Difficulty chosen = switch (menuIndex) {
                             case 0 -> Difficulty.EASY;
@@ -425,9 +434,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
             case UPGRADE_SELECT -> {
                 int len = Math.max(1, currentUpgradeChoices.length);
-                if (up) menuIndex = (menuIndex - 1 + len) % len;
-                if (down) menuIndex = (menuIndex + 1) % len;
+                if (up) { menuIndex = (menuIndex - 1 + len) % len; playUiTick(1.0f); }
+                if (down) { menuIndex = (menuIndex + 1) % len; playUiTick(0.95f); }
                 if (confirm) {
+                    playUiTick(1.22f);
                     WeaponBuff chosen = currentUpgradeChoices[menuIndex];
                     if (chosen != null) {
                         upgrades.addBuff(chosen);
@@ -442,11 +452,13 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
             case DEV_WARP -> {
                 String[] opts = buildDevMenuOptions();
-                if (up) menuIndex = (menuIndex - 1 + opts.length) % opts.length;
-                if (down) menuIndex = (menuIndex + 1) % opts.length;
+                if (up) { menuIndex = (menuIndex - 1 + opts.length) % opts.length; playUiTick(1.0f); }
+                if (down) { menuIndex = (menuIndex + 1) % opts.length; playUiTick(0.95f); }
                 if (esc || Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
+                    playUiTick(0.85f);
                     overlayState = OverlayState.NONE;
                 } else if (confirm) {
+                    playUiTick(1.15f);
                     switch (menuIndex) {
                         case 0 -> { return warpToLevel(LevelType.TRAINING_ROOM); }
                         case 1 -> { return warpToLevel(LevelType.CHINESE_TEMPLE); }
@@ -474,6 +486,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             default -> {}
         }
         return false;
+    }
+
+    private void playUiTick(float pitch) {
+        AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.55f, pitch, 0f);
     }
 
     private boolean warpToLevel(LevelType target) {
@@ -590,6 +606,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         for (JumpPad pad : world.getJumpPads()) {
             if (pad.tryLaunch(player)) {
                 floatingText.spawn(pad.getCenterX(), pad.getTopY() + 12f, "BOOST!", Color.CYAN);
+                AudioManager.getInstance().playSound(AssetsManager.SFX_JUMP_PAD, 0.72f, 1.0f, 0f);
             }
         }
         projectileManager.update(dt, world);
@@ -599,6 +616,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             for (WarAxeWeapon.ParryEvent ev : axe.consumeParryEvents()) {
                 if (ev.perfect) {
                     floatingText.spawn(ev.x, ev.y + 10f, "PERFECT PARRY!", Color.GOLD);
+                    AudioManager.getInstance().playSound(AssetsManager.SFX_PERFECT_PARRY, 0.90f, 1.04f, 0f);
                     triggerHitstop(0.045f);
                     triggerScreenShake(0.14f, 2.6f);
                     if (upgrades.hasBuff(WeaponBuff.AXE_L2_BULKHEAD_PARRY)) {
@@ -610,12 +628,14 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
                     }
                 } else {
                     floatingText.spawn(ev.x, ev.y + 10f, "DEFLECT", Color.LIGHT_GRAY);
+                    AudioManager.getInstance().playSound(AssetsManager.SFX_NORMAL_PARRY, 0.72f, 0.96f, 0f);
                 }
             }
         } else if (player.getWeapon() instanceof DualBladesWeapon blades) {
             for (DualBladesWeapon.ParryEvent ev : blades.consumeParryEvents()) {
                 if (ev.parried) {
                     floatingText.spawn(ev.x, ev.y + 10f, "PARRY!", Color.GOLD);
+                    AudioManager.getInstance().playSound(AssetsManager.SFX_NORMAL_PARRY, 0.85f, 1.06f, 0f);
                     triggerHitstop(0.03f);
                     if (upgrades.hasBuff(WeaponBuff.BLADES_L1_LOTUS_DEFLECTION)) {
                         int healed = player.heal(10);
@@ -673,8 +693,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
         }
 
-        // 8. Update camera (locks & zooms out in Boss Arena + applies screen shake)
+        // 8. Update camera & dynamic combat music escalation
         updateCamera(dt, Math.min(1f, dt * 8f));
+        if (game.getAudioManager() != null) {
+            game.getAudioManager().fadeMusicTo(levelState.getDesiredMusicTrack(), 0.85f, true);
+        }
 
         // 9. Check Game Over / Stage Clear
         if (player.isDead()) {
@@ -809,6 +832,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         }
 
         floatingText.spawnDamage(textX, textY, result.damageDealt);
+        AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_ENEMY_HIT, 0.55f, 0.06f, 0.92f, 1.10f);
         if (result.destroyed) {
             onTargetDestroyed(target, textX, textY);
         }
@@ -872,8 +896,11 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
         }
         floatingText.spawn(textX, textY + 14f, "DESTROYED!", Color.ORANGE);
+        if (target instanceof DestructibleProp prop && prop.getPropType() == DestructibleProp.PropType.SUPPLY_DROP) {
+            AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_CRATE_BREAK, 0.78f, 0.06f, 0.95f, 1.05f);
+        }
         if (target instanceof BossPart part && part.getPartType() == BossPart.PartType.TURRET) {
-            activeBlasts.add(new BlastVisual(target.getCenterX(), target.getCenterY(), 34f));
+            spawnBlast(target.getCenterX(), target.getCenterY(), 34f);
             triggerHitstop(0.055f);
             triggerScreenShake(0.28f, 4.2f);
         }
@@ -882,7 +909,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     private void triggerWeaponAoeBlast(CombatTarget epicenter, float radius, int blastDamage) {
         float cx = epicenter.getCenterX();
         float cy = epicenter.getCenterY();
-        activeBlasts.add(new BlastVisual(cx, cy, radius));
+        spawnBlast(cx, cy, radius);
         List<CombatTarget> targets = new ArrayList<>(world.getCombatTargets());
         for (CombatTarget other : targets) {
             if (!other.isActive() || other == epicenter) continue;
@@ -927,7 +954,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         float cy = source.getCenterY();
         float blastRadius = source.getBlastRadius();
         int blastDamage = source.getBlastDamage();
-        activeBlasts.add(new BlastVisual(cx, cy, blastRadius));
+        spawnBlast(cx, cy, blastRadius);
         triggerHitstop(0.035f);
         triggerScreenShake(0.22f, 3.5f);
         floatingText.spawn(cx, cy + 16f, "BOOM!", Color.ORANGE);
@@ -998,6 +1025,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             if (orb.isActive() && orb.getBounds().overlaps(playerBounds)) {
                 int healed = player.heal(orb.getHealAmount());
                 orb.collect();
+                AudioManager.getInstance().playSound(AssetsManager.SFX_HEAL_PICKUP, 0.80f, 1.0f, 0f);
                 floatingText.spawn(orb.getCenterX(), orb.getCenterY() + 12f,
                     "+" + (healed > 0 ? healed : orb.getHealAmount()) + " HP", Color.GREEN);
             }
@@ -1089,7 +1117,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         float hpBarH = 22f;
         shapeRenderer.setColor(0.22f, 0.10f, 0.12f, 1f);
         shapeRenderer.rect(hpBarX, hpBarY, hpBarW, hpBarH);
-        shapeRenderer.setColor(player.isInvulnerable() ? Color.GOLD : new Color(0.22f, 0.85f, 0.42f, 1f));
+        Color hpFill = player.isInvulnerable()
+            ? Color.GOLD
+            : (player.isBleeding() ? new Color(0.88f, 0.22f, 0.28f, 1f) : new Color(0.22f, 0.85f, 0.42f, 1f));
+        shapeRenderer.setColor(hpFill);
         shapeRenderer.rect(hpBarX, hpBarY, hpBarW * player.getHpPercent(), hpBarH);
 
         // Roll cooldown bar
@@ -1116,9 +1147,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         batch.begin();
 
         // Top-left HUD text
-        String hpText = "HP: " + player.getHp() + " / " + player.getMaxHp();
+        String hpText = "HP: " + player.getHp() + " / " + player.getMaxHp()
+            + (player.isBleeding() ? " [BLEED]" : "");
         drawLeftText(bodyFont, hpText, hpBarX + 8f, getBarCenteredY(bodyFont, hpText, 0.85f, hpBarY, hpBarH),
-            0.85f, Color.WHITE);
+            0.85f, player.isBleeding() ? Color.SALMON : Color.WHITE);
         String rollText = player.getRollCooldownRatio() >= 1f ? "Roll Ready" : "Cooldown";
         drawLeftText(bodyFont, rollText, rollBarX + 8f, getBarCenteredY(bodyFont, rollText, 0.85f, hpBarY, hpBarH),
             0.85f, Color.WHITE);
@@ -1129,7 +1161,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         drawLeftText(bodyFont, zone, 30f, UI_HEIGHT - 64f, 1.0f, Color.WHITE);
         drawLeftText(bodyFont, "Weapon: " + weaponName + runInfo,
             30f, UI_HEIGHT - 92f, 0.92f, player.hasWeapon() ? Color.GOLD : Color.SALMON);
-        drawLeftText(bodyFont, interactKey + ": Interact   |   Ctrl+Down: Drop   |   ESC: Pause",
+        drawLeftText(bodyFont, interactKey + ": Interact  -  Ctrl+Down: Drop  -  ESC: Pause",
             30f, UI_HEIGHT - 122f, 0.85f, Color.LIGHT_GRAY);
 
         // equipped weapon icon inside HUD box
@@ -1175,7 +1207,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         floatingText.render(batch, menuFont, worldViewport, uiViewport, 0.95f);
 
         if (DevConfig.isEnabled()) {
-            drawLeftText("[DEV] F1: Warp Menu  |  F2: Boss  |  F5-F9: Levels",
+            drawLeftText("[DEV] F1: Warp Menu  -  F2: Boss  -  F5-F9: Levels",
                 UI_WIDTH - 420f, 22f, 0.95f, Color.CYAN);
         }
 
@@ -1249,6 +1281,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     @Override
     public void spawnBlast(float x, float y, float maxRadius) {
         activeBlasts.add(new BlastVisual(x, y, maxRadius));
+        AudioManager.getInstance().playSoundThrottled(AssetsManager.SFX_EXPLOSION, 0.72f, 0.09f, 0.85f, 1.05f);
     }
 
     @Override
@@ -1346,7 +1379,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
             case DEV_WARP -> {
                 title = "DEV LEVEL WARP";
-                subtitle = "F5: Train  |  F6-F9: Lvl 1-4  |  F2: Boss";
+                subtitle = "F5: Train  -  F6-F9: Lvl 1-4  -  F2: Boss";
                 titleColor = Color.CYAN;
                 options = buildDevMenuOptions();
             }
@@ -1401,7 +1434,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
             }
         }
 
-        drawCenteredText(bodyFont, "W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
+        drawCenteredText(bodyFont, "W/S or Arrows: Move  -  ENTER / SPACE: Confirm",
             UI_WIDTH / 2f, boxY + 30f, 0.88f, Color.GRAY);
         batch.end();
     }

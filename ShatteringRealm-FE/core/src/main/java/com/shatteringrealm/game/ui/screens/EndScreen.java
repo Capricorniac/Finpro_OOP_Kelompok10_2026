@@ -16,6 +16,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.shatteringrealm.game.ShatteringRealmGame;
 import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.patterns.state.GameState;
 import com.shatteringrealm.game.patterns.state.ScreenState;
 import com.shatteringrealm.game.patterns.state.TrainingRoomState;
@@ -108,10 +109,17 @@ public class EndScreen extends ScreenAdapter implements GameState {
         boolean down = Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S);
         boolean confirm = Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
 
-        if (up) menuIndex = (menuIndex - 1 + OPTIONS.length) % OPTIONS.length;
-        if (down) menuIndex = (menuIndex + 1) % OPTIONS.length;
+        if (up) {
+            menuIndex = (menuIndex - 1 + OPTIONS.length) % OPTIONS.length;
+            AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.55f, 1.0f, 0f);
+        }
+        if (down) {
+            menuIndex = (menuIndex + 1) % OPTIONS.length;
+            AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.55f, 0.95f, 0f);
+        }
 
         if (confirm) {
+            AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.60f, 1.18f, 0f);
             if (menuIndex == 0) {
                 game.setState(new GameScreen(game, new TrainingRoomState(), null));
             } else {
@@ -177,7 +185,7 @@ public class EndScreen extends ScreenAdapter implements GameState {
         shapeRenderer.end();
 
         batch.begin();
-        String title = stats.isVictory() ? "VICTORY!" : "GAME OVER";
+        String title = stats.isVictory() ? "Victory!" : "Game Over";
         String subtitle = stats.isVictory()
             ? "You conquered all realms!"
             : "Your run has ended.";
@@ -236,7 +244,7 @@ public class EndScreen extends ScreenAdapter implements GameState {
             drawCenteredText(menuFont, label, UI_WIDTH / 2f, optionY - i * 36f, 1.0f, selected ? Color.GOLD : Color.WHITE);
         }
 
-        drawCenteredText(bodyFont, "W/S or Arrows: Move   |   ENTER / SPACE: Confirm",
+        drawCenteredText(bodyFont, "W/S or Arrows: Move  -  ENTER / SPACE: Confirm",
             UI_WIDTH / 2f, boxY + 26f, 0.90f, Color.GRAY);
         batch.end();
 

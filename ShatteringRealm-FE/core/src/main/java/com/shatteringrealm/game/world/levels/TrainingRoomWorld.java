@@ -217,6 +217,8 @@ public class TrainingRoomWorld extends GameWorld {
     protected void renderWorldDetails(ShapeRenderer sr, SpriteBatch batch) {
         AssetsManager assets = AssetsManager.getInstance();
         AnimatedGif portalAnim = (batch != null) ? assets.getPortalAnimation() : null;
+        TextureRegion plinthTex = (batch != null) ? assets.getSingleRegion(AssetsManager.TEX_PEDESTAL_PLINTH) : null;
+        TextureRegion[] torchFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_WALL_TORCH, 4) : null;
 
         sr.begin(ShapeRenderer.ShapeType.Filled);
 
@@ -236,16 +238,18 @@ public class TrainingRoomWorld extends GameWorld {
             sr.rect(portal.x + 16f, portal.y + 14f, portal.width - 32f, portal.height - 30f);
         }
 
-        // Render Weapon Pedestal Stands + fallback vector icon (for Dual Blades or missing textures)
+        // Render Weapon Pedestal Stands + fallback vector icon (when texture missing)
         for (WeaponPedestal ped : pedestals) {
             float cx = ped.getCenterX();
             float topY = ped.getTopY();
             float bob = (float) Math.sin(animTimer * 3f + cx * 0.05f) * 2.5f;
 
-            sr.setColor(0.28f, 0.30f, 0.36f, 1f);
-            sr.rect(cx - 14f, topY, 28f, 6f);
-            sr.setColor(ped.accentColor);
-            sr.rect(cx - 12f, topY + 5f, 24f, 2f);
+            if (plinthTex == null) {
+                sr.setColor(0.28f, 0.30f, 0.36f, 1f);
+                sr.rect(cx - 14f, topY, 28f, 6f);
+                sr.setColor(ped.accentColor);
+                sr.rect(cx - 12f, topY + 5f, 24f, 2f);
+            }
 
             TextureRegion tex = (batch != null) ? assets.getWeaponRegion(ped.weaponType) : null;
             if (tex == null) {
@@ -256,9 +260,9 @@ public class TrainingRoomWorld extends GameWorld {
 
         sr.end();
 
-        // Textured pass: Animated portal.gif + War Axe / Bow cutouts on pedestals
+        // Textured pass: Wall Torches, Pedestal Plinths, Animated portal.gif & Weapon cutouts
         if (batch != null) {
-            boolean anyTextured = (portalAnim != null);
+            boolean anyTextured = (portalAnim != null || plinthTex != null || torchFrames != null);
             if (!anyTextured) {
                 for (WeaponPedestal ped : pedestals) {
                     if (assets.getWeaponRegion(ped.weaponType) != null) {
@@ -270,6 +274,13 @@ public class TrainingRoomWorld extends GameWorld {
 
             if (anyTextured) {
                 batch.begin();
+                if (torchFrames != null && torchFrames.length > 0) {
+                    for (float bx = 0f; bx < worldWidth; bx += 160f) {
+                        int idx = ((int) ((animTimer + bx * 0.013f) * 8f)) % torchFrames.length;
+                        batch.draw(torchFrames[idx], bx + 72f, 148f, 16f, 32f);
+                    }
+                }
+
                 if (portalAnim != null) {
                     TextureRegion portalFrame = portalAnim.getOpeningAndLoopFrame(animTimer, 9);
                     if (portalFrame != null) {
@@ -280,13 +291,17 @@ public class TrainingRoomWorld extends GameWorld {
                 }
 
                 for (WeaponPedestal ped : pedestals) {
+                    float cx = ped.getCenterX();
+                    float topY = ped.getTopY();
+                    if (plinthTex != null) {
+                        batch.draw(plinthTex, cx - 15f, topY, 30f, 14f);
+                    }
+
                     TextureRegion tex = assets.getWeaponRegion(ped.weaponType);
                     if (tex == null) continue;
 
-                    float cx = ped.getCenterX();
-                    float topY = ped.getTopY();
                     float bob = (float) Math.sin(animTimer * 3f + cx * 0.05f) * 2.5f;
-                    float iconY = topY + 10f + bob;
+                    float iconY = topY + (plinthTex != null ? 14f : 10f) + bob;
 
                     if (ped.weaponType == WeaponType.WAR_AXE) {
                         float iconH = 24f;
@@ -297,7 +312,6 @@ public class TrainingRoomWorld extends GameWorld {
                         float iconH = 22f;
                         float aspect = (float) tex.getRegionWidth() / Math.max(1f, tex.getRegionHeight());
                         float iconW = Math.max(12f, iconH * aspect);
-                        // Flip horizontally so the bow faces right on its pedestal
                         batch.draw(
                             tex,
                             cx - iconW / 2f, iconY,
@@ -305,6 +319,11 @@ public class TrainingRoomWorld extends GameWorld {
                             iconW, iconH,
                             -1f, 1f, 0f
                         );
+                    } else if (ped.weaponType == WeaponType.DUAL_BLADES) {
+                        float iconH = 22f;
+                        float aspect = (float) tex.getRegionWidth() / Math.max(1f, tex.getRegionHeight());
+                        float iconW = iconH * aspect;
+                        batch.draw(tex, cx - iconW / 2f, iconY, iconW, iconH);
                     }
                 }
                 batch.end();

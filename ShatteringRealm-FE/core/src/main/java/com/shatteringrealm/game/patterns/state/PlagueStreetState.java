@@ -9,6 +9,7 @@ import com.shatteringrealm.game.entities.bosses.PlagueDoctorBoss;
 import com.shatteringrealm.game.entities.bosses.PlagueMinion;
 import com.shatteringrealm.game.entities.bosses.PlagueSigil;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.world.GameWorld;
@@ -38,6 +39,18 @@ public class PlagueStreetState implements LevelState {
     @Override
     public GameWorld getWorld() {
         return streetWorld;
+    }
+
+    @Override
+    public String getDesiredMusicTrack() {
+        if (streetWorld == null || !streetWorld.isBossArenaLocked()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        PlagueDoctorBoss boss = streetWorld.getBoss();
+        if (boss == null || boss.isDefeated()) {
+            return AssetsManager.MUSIC_PHASE1;
+        }
+        return boss.isPhase2() ? AssetsManager.MUSIC_PHASE3 : AssetsManager.MUSIC_PHASE2;
     }
 
     @Override
@@ -179,7 +192,7 @@ public class PlagueStreetState implements LevelState {
 
     @Override
     public String getRunInfoText(GameSettings settings) {
-        return "   |   Level 3   |   " + settings.getDifficulty().getDisplayName();
+        return "  -  Level 3  -  " + settings.getDifficulty().getDisplayName();
     }
 
     @Override
@@ -202,7 +215,7 @@ public class PlagueStreetState implements LevelState {
                 default -> {
                     String pLabel = boss.isPhase2() ? " [PHASE 2]" : "";
                     int sc = streetWorld.getShadows().size();
-                    String sLabel = sc > 0 ? "   |   Shadows: " + sc : "";
+                    String sLabel = sc > 0 ? "  -  Shadows: " + sc : "";
                     status = "THE DOCTOR" + pLabel + " (" + boss.getHp() + "/" + boss.getMaxHp() + ")" + sLabel;
                     color = boss.isPhase2() ? Color.VIOLET : Color.SALMON;
                 }

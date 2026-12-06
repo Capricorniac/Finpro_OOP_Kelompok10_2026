@@ -312,14 +312,14 @@ public class HeartBoss extends CombatTarget {
                 .withAttackCooldown(1.1f)
                 .withAttackDamage(15)
                 .withBodyColor(new Color(0.82f, 0.28f, 0.38f, 1f));
-            case 1 -> EnemyType.KAMIKAZE_RUSHER.toSpec(spec.getSummonSprite())
+            case 1 -> EnemyType.KAMIKAZE_RUSHER.toSpec(EntitySprite.ofStrip("textures/enemies/bile_bloater.png", 4))
                 .withName("Bile Bloater")
                 .withMaxHp(28)
                 .withMoveSpeed(118f)
                 .withAggroRange(360f)
                 .withAttackDamage(16)
                 .withBodyColor(new Color(0.65f, 0.72f, 0.20f, 1f));
-            default -> EnemyType.MELEE_BRUISER.toSpec(spec.getSummonSprite())
+            default -> EnemyType.MELEE_BRUISER.toSpec(EntitySprite.ofStrip("textures/enemies/marrow_bombardier.png", 4))
                 .withName("Rib Husk")
                 .withMaxHp(65)
                 .withMoveSpeed(68f)
@@ -405,11 +405,53 @@ public class HeartBoss extends CombatTarget {
     @Override
     public void renderSprite(SpriteBatch batch) {
         if (!active || batch == null) return;
-        TextureRegion region = entitySprite.resolve();
+
+        // Animated arterial ceiling tethers suspending The Heart from the chamber vault
+        TextureRegion[] tetherFrames = AssetsManager.getInstance().getStripFrames(AssetsManager.TEX_HEART_TETHER, 2);
+        float dx = x + getShakeOffsetX();
+        float centerX = dx + width * 0.5f;
+        float topY = y + height - 8f;
+        if (tetherFrames != null && tetherFrames.length > 0) {
+            int tIdx = Math.floorMod((int) (pulseTime * 4f), tetherFrames.length);
+            float tetherSpan = Math.max(8f, (ceilingY + 28f) - topY);
+            batch.setColor(phase2 ? new Color(1f, 0.80f, 0.90f, 1f) : Color.WHITE);
+            batch.draw(tetherFrames[tIdx], centerX - 18f, topY, 36f, tetherSpan);
+            batch.setColor(Color.WHITE);
+        }
+
+        TextureRegion region;
+        if (invulnerable) {
+            region = entitySprite.resolveVariantAnimated("_retracted", 2, pulseTime, 3.5f);
+        } else if (phase2) {
+            float p2Fps = (laserActiveTimer > 0f || laserTelegraphTimer > 0f) ? 10f : 7.5f;
+            region = entitySprite.resolveVariantAnimated("_phase2", 4, pulseTime, p2Fps);
+        } else {
+            region = entitySprite.resolveAnimated(pulseTime, 5.2f);
+        }
+        if (region == null) {
+            region = entitySprite.resolveAnimated(pulseTime, 5.2f);
+        }
         if (region == null) return;
 
-        float dx = x + getShakeOffsetX();
-        batch.draw(region, dx, y, width, height);
+        float beatScale = 1f + (float) Math.abs(Math.sin(pulseTime * (phase2 ? 7.2f : 4.0f)))
+            * (invulnerable ? 0.015f : 0.055f);
+        float drawW = 64f * beatScale;
+        float drawH = 70f * beatScale;
+        float drawX = centerX - drawW * 0.5f;
+        float drawY = getCenterY() - drawH * 0.5f;
+
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.55f, 0.55f, 1f);
+        } else if (immuneFlashTimer > 0f) {
+            batch.setColor(0.75f, 0.85f, 1f, 1f);
+        } else if (laserTelegraphTimer > 0f) {
+            float flicker = 0.78f + 0.22f * (float) Math.sin(pulseTime * 22f);
+            batch.setColor(1f, flicker, 0.65f, 1f);
+        } else if (invulnerable) {
+            batch.setColor(0.84f, 0.80f, 0.90f, 1f);
+        }
+        batch.draw(region, drawX, drawY, drawW, drawH);
+        batch.setColor(Color.WHITE);
     }
 
     @Override

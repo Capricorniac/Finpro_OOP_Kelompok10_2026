@@ -1,7 +1,9 @@
 package com.shatteringrealm.game.world.levels;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.shatteringrealm.game.entities.EntitySprite;
 import com.shatteringrealm.game.entities.bosses.HeartBoss;
@@ -16,6 +18,7 @@ import com.shatteringrealm.game.entities.hazards.JumpPad;
 import com.shatteringrealm.game.entities.hazards.TimedHazard;
 import com.shatteringrealm.game.entities.hazards.TimedHazardSpec;
 import com.shatteringrealm.game.entities.player.Player;
+import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.systems.Difficulty;
 import com.shatteringrealm.game.systems.EnemyFactory;
 import com.shatteringrealm.game.systems.ProjectileManager;
@@ -71,35 +74,35 @@ public class GrotesqueHeartWorld extends GameWorld {
             default -> 0;
         };
 
-        EnemySpec acidSpitter = EnemyType.SPREAD_SHOOTER.toSpec(EntitySprite.ofKey("textures/enemies/acid_spitter.png"))
+        EnemySpec acidSpitter = EnemyType.SPREAD_SHOOTER.toSpec(EntitySprite.ofStrip("textures/enemies/acid_spitter.png", 4))
             .withName("Acid Spitter")
             .withMaxHp(Math.max(20, Math.round(58 * hpScale)))
             .withAttackDamage(Math.max(8, 15 + dmgOffset))
             .withAttackCooldown(1.55f)
             .withBodyColor(new Color(0.62f, 0.85f, 0.24f, 1f));
 
-        EnemySpec cystOrb = EnemyType.RING_DRONE.toSpec(EntitySprite.ofKey("textures/enemies/cyst_orb.png"))
+        EnemySpec cystOrb = EnemyType.RING_DRONE.toSpec(EntitySprite.ofStrip("textures/enemies/cyst_orb.png", 4))
             .withName("Cyst Orb")
             .withMaxHp(Math.max(20, Math.round(48 * hpScale)))
             .withAttackDamage(Math.max(8, 14 + dmgOffset))
             .withAttackCooldown(2.05f)
             .withBodyColor(new Color(0.88f, 0.34f, 0.56f, 1f));
 
-        EnemySpec fleshCrawler = EnemyType.MELEE_BRUISER.toSpec(EntitySprite.ofKey("textures/enemies/flesh_crawler.png"))
+        EnemySpec fleshCrawler = EnemyType.MELEE_BRUISER.toSpec(EntitySprite.ofStrip("textures/enemies/flesh_crawler.png", 4))
             .withName("Flesh Crawler")
             .withMaxHp(Math.max(25, Math.round(62 * hpScale)))
             .withMoveSpeed(92f)
             .withAttackDamage(Math.max(8, 17 + dmgOffset))
             .withBodyColor(new Color(0.78f, 0.24f, 0.34f, 1f));
 
-        EnemySpec bileBloater = EnemyType.KAMIKAZE_RUSHER.toSpec(EntitySprite.ofKey("textures/enemies/bile_bloater.png"))
+        EnemySpec bileBloater = EnemyType.KAMIKAZE_RUSHER.toSpec(EntitySprite.ofStrip("textures/enemies/bile_bloater.png", 4))
             .withName("Bile Bloater")
             .withMaxHp(Math.max(15, Math.round(32 * hpScale)))
             .withMoveSpeed(120f)
             .withAttackDamage(Math.max(8, 17 + dmgOffset))
             .withBodyColor(new Color(0.72f, 0.78f, 0.22f, 1f));
 
-        EnemySpec marrowBombardier = EnemyType.HEAVY_BOMBARDIER.toSpec(EntitySprite.ofKey("textures/enemies/marrow_bombardier.png"))
+        EnemySpec marrowBombardier = EnemyType.HEAVY_BOMBARDIER.toSpec(EntitySprite.ofStrip("textures/enemies/marrow_bombardier.png", 4))
             .withName("Marrow Bombardier")
             .withMaxHp(Math.max(40, Math.round(92 * hpScale)))
             .withAttackDamage(Math.max(10, 19 + dmgOffset))
@@ -123,20 +126,20 @@ public class GrotesqueHeartWorld extends GameWorld {
         addEnemy(EnemyFactory.createEnemy(marrowBombardier, 1590f, FLOOR_Y, 1440f, 1780f));
         addEnemy(EnemyFactory.createEnemy(fleshCrawler, 1700f, FLOOR_Y, 1540f, 1820f));
 
-        TimedHazardSpec bileGeyser = TimedHazardSpec.jetEmitter(EntitySprite.ofKey("textures/hazards/bile_geyser.png"))
+        TimedHazardSpec bileGeyser = TimedHazardSpec.jetEmitter(EntitySprite.ofStrip("textures/hazards/bile_geyser.png", 4))
             .withDamage(16)
             .withAccentColor(new Color(0.68f, 0.90f, 0.22f, 1f));
-        TimedHazardSpec tendrilBarrier = TimedHazardSpec.beamBarrier(EntitySprite.ofKey("textures/hazards/tendril_barrier.png"))
+        TimedHazardSpec tendrilBarrier = TimedHazardSpec.beamBarrier(EntitySprite.ofStrip("textures/hazards/tendril_barrier.png", 4))
             .withDamage(20)
             .withAccentColor(new Color(0.88f, 0.18f, 0.28f, 1f));
         hazards.add(new TimedHazard(bileGeyser, 430f, FLOOR_Y, 0.2f));
         hazards.add(new TimedHazard(tendrilBarrier, 980f, FLOOR_Y, 1.0f));
         hazards.add(new TimedHazard(bileGeyser, 1320f, FLOOR_Y, 0.5f));
 
-        DestructiblePropSpec pustule = DestructiblePropSpec.explosive(EntitySprite.ofKey("textures/props/volatile_pustule.png"))
+        DestructiblePropSpec pustule = DestructiblePropSpec.explosive(EntitySprite.ofStrip("textures/props/volatile_pustule.png", 3))
             .withName("Volatile Pustule")
             .withBodyColor(new Color(0.84f, 0.24f, 0.32f, 1f));
-        DestructiblePropSpec marrowSac = DestructiblePropSpec.supplyDrop(EntitySprite.ofKey("textures/props/marrow_sac.png"))
+        DestructiblePropSpec marrowSac = DestructiblePropSpec.supplyDrop(EntitySprite.ofStrip("textures/props/marrow_sac.png", 3))
             .withName("Marrow Sac")
             .withHealAmount(40)
             .withBodyColor(new Color(0.82f, 0.68f, 0.54f, 1f));
@@ -144,7 +147,7 @@ public class GrotesqueHeartWorld extends GameWorld {
         combatTargets.add(new DestructibleProp(pustule, 1370f, FLOOR_Y));
         combatTargets.add(new DestructibleProp(marrowSac, 1790f, FLOOR_Y));
 
-        jumpPads.add(new JumpPad(1040f, FLOOR_Y, 26f, 8f, 470f, EntitySprite.ofKey("textures/props/flesh_spring.png")));
+        jumpPads.add(new JumpPad(1040f, FLOOR_Y, 26f, 8f, 470f, EntitySprite.ofStrip("textures/props/flesh_spring.png", 3)));
 
         // zone 2: sanctum of The Heart (two tiers of rib platforms + mobility pads around center heart)
         platforms.add(new Platform(BOSS_ARENA_MIN_X + 60f, 66f, 110f, 10f, true));
@@ -153,14 +156,14 @@ public class GrotesqueHeartWorld extends GameWorld {
         platforms.add(new Platform(BOSS_ARENA_MIN_X + 145f, 122f, 110f, 10f, true));
         platforms.add(new Platform(BOSS_ARENA_MIN_X + 405f, 122f, 110f, 10f, true));
 
-        jumpPads.add(new JumpPad(BOSS_ARENA_MIN_X + 36f, FLOOR_Y, 24f, 8f, 430f, EntitySprite.ofKey("textures/props/flesh_spring.png")));
-        jumpPads.add(new JumpPad(BOSS_ARENA_MIN_X + 598f, FLOOR_Y, 24f, 8f, 430f, EntitySprite.ofKey("textures/props/flesh_spring.png")));
+        jumpPads.add(new JumpPad(BOSS_ARENA_MIN_X + 36f, FLOOR_Y, 24f, 8f, 430f, EntitySprite.ofStrip("textures/props/flesh_spring.png", 3)));
+        jumpPads.add(new JumpPad(BOSS_ARENA_MIN_X + 598f, FLOOR_Y, 24f, 8f, 430f, EntitySprite.ofStrip("textures/props/flesh_spring.png", 3)));
 
         HeartBossSpec heartSpec = HeartBossSpec.theHeart(
-            this.difficulty, EntitySprite.ofKey("textures/bosses/the_heart.png")
+            this.difficulty, EntitySprite.ofStrip("textures/bosses/the_heart.png", 4)
         ).withMinionSprites(
-            EntitySprite.ofKey("textures/hazards/fleshy_chunk.png"),
-            EntitySprite.ofKey("textures/enemies/flesh_crawler.png")
+            EntitySprite.ofStrip("textures/hazards/fleshy_chunk.png", 3),
+            EntitySprite.ofStrip("textures/enemies/flesh_crawler.png", 4)
         );
         this.boss = new HeartBoss(heartSpec, FLOOR_Y, BOSS_ARENA_MIN_X, BOSS_ARENA_MAX_X);
         combatTargets.add(this.boss);
@@ -228,6 +231,53 @@ public class GrotesqueHeartWorld extends GameWorld {
     }
 
     @Override
+    protected boolean useStoneTilePlatforms() {
+        return true;
+    }
+
+    @Override
+    protected Texture getFloorTileTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_HEART_FLOOR, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_HEART_FLOOR);
+        }
+        return super.getFloorTileTexture();
+    }
+
+    @Override
+    protected Texture getOneWayPlatformTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_HEART_RIB_PLAT, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_HEART_RIB_PLAT);
+        }
+        return super.getOneWayPlatformTexture();
+    }
+
+    @Override
+    protected Texture getWallTileTexture() {
+        AssetsManager assets = AssetsManager.getInstance();
+        if (assets.isLoaded(AssetsManager.TEX_HEART_WALL, Texture.class)) {
+            return assets.getTexture(AssetsManager.TEX_HEART_WALL);
+        }
+        return super.getWallTileTexture();
+    }
+
+    @Override
+    protected Color getFloorRimColor() {
+        return new Color(0.74f, 0.22f, 0.30f, 1f);
+    }
+
+    @Override
+    protected Color getOneWayRimColor() {
+        return new Color(0.86f, 0.80f, 0.70f, 1f);
+    }
+
+    @Override
+    protected Color getWallRimColor() {
+        return new Color(0.58f, 0.16f, 0.24f, 1f);
+    }
+
+    @Override
     public void renderSprites(SpriteBatch batch) {
         super.renderSprites(batch);
         if (batch == null) return;
@@ -247,6 +297,67 @@ public class GrotesqueHeartWorld extends GameWorld {
         for (FallingStrikeHazard chunk : fleshyChunks) {
             chunk.renderDebug(sr);
         }
+    }
+
+    @Override
+    public void renderBackground(ShapeRenderer sr, SpriteBatch batch, float camX, float camY, float viewW, float viewH) {
+        AssetsManager assets = AssetsManager.getInstance();
+        Texture cavernTex = (batch != null && assets.isLoaded(AssetsManager.TEX_HEART_CAVERN_BG, Texture.class))
+            ? assets.getTexture(AssetsManager.TEX_HEART_CAVERN_BG)
+            : null;
+        TextureRegion[] veinFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_HEART_VEIN, 4) : null;
+        TextureRegion[] tendrilFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_HEART_TENDRIL, 4) : null;
+        TextureRegion[] pustuleFrames = (batch != null) ? assets.getStripFrames(AssetsManager.TEX_HEART_PUSTULE_DEC, 4) : null;
+
+        if (batch != null && (cavernTex != null || veinFrames != null || tendrilFrames != null)) {
+            batch.begin();
+            if (cavernTex != null) {
+                // Seamless horizontal parallax sized generously so boss zoom-out (1.32x) stays edge-to-edge
+                float drawW = viewW * 1.50f;
+                float drawH = viewH * 1.50f;
+                float left = camX - drawW * 0.5f;
+                float bottom = Math.max(0f, camY - drawH * 0.5f);
+                float parallaxOffset = (camX * 0.14f) / 960f;
+                float uSpan = drawW / 960f;
+                batch.setColor(0.95f, 0.90f, 0.92f, 1f);
+                batch.draw(cavernTex, left, bottom, drawW, drawH,
+                    parallaxOffset, 1f, parallaxOffset + uSpan, 0f);
+                batch.setColor(Color.WHITE);
+            }
+
+            // Pulsing vertical bioluminescent artery vein pillars
+            if (veinFrames != null && veinFrames.length > 0) {
+                for (float vx = 110f; vx < worldWidth - 80f; vx += 230f) {
+                    int vIdx = Math.floorMod((int) (bgTime * 4.5f + vx * 0.02f), veinFrames.length);
+                    batch.setColor(0.88f, 0.78f, 0.85f, 0.85f);
+                    batch.draw(veinFrames[vIdx], vx, FLOOR_Y, 22f, 195f);
+                }
+                batch.setColor(Color.WHITE);
+            }
+
+            // Swaying ceiling sinew tendrils
+            if (tendrilFrames != null && tendrilFrames.length > 0) {
+                for (float tx = 60f; tx < worldWidth - 60f; tx += 155f) {
+                    int tIdx = Math.floorMod((int) (bgTime * 5f + tx * 0.03f), tendrilFrames.length);
+                    float yOff = (tx >= BOSS_ARENA_MIN_X) ? 318f : 236f;
+                    batch.draw(tendrilFrames[tIdx], tx, yOff, 20f, 60f);
+                }
+            }
+
+            // Throbbing organic ground pustule clusters along FLOOR_Y
+            if (pustuleFrames != null && pustuleFrames.length > 0) {
+                for (float px = 175f; px < worldWidth - 90f; px += 195f) {
+                    int pIdx = Math.floorMod((int) (bgTime * 4f + px * 0.04f), pustuleFrames.length);
+                    batch.draw(pustuleFrames[pIdx], px, FLOOR_Y, 20f, 28f);
+                }
+            }
+            batch.end();
+            if (cavernTex != null) {
+                return;
+            }
+        }
+
+        renderBackground(sr, camX, camY, viewW, viewH);
     }
 
     @Override

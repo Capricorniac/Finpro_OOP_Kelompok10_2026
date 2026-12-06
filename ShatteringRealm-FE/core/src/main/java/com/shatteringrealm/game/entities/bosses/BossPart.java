@@ -47,6 +47,7 @@ public class BossPart extends CombatTarget {
     private PartState partState = PartState.INACTIVE;
     private float riseProgress = 1.0f;
     private float shotTimer = 0.4f;
+    private float shotFlashTimer = 0f;
     private float telegraphTimer = 0f;
     private float aimAngleDeg = 180f;
     private float spiralAngle = 0f;
@@ -83,6 +84,14 @@ public class BossPart extends CombatTarget {
         this.attackPattern = this.spec.getAttackPattern();
         this.faceLeft = faceLeft;
         this.invulnerable = true;
+    }
+
+    @Override
+    public void update(float dt) {
+        super.update(dt);
+        if (shotFlashTimer > 0f) {
+            shotFlashTimer = Math.max(0f, shotFlashTimer - dt);
+        }
     }
 
     public float getRiseProgress() {
@@ -151,6 +160,7 @@ public class BossPart extends CombatTarget {
                     AudioManager.getInstance().playSoundThrottled(
                         AssetsManager.SFX_ENEMY_SHOOT, 0.72f, 0.08f, 1.15f, 1.26f
                     );
+                    shotFlashTimer = 0.16f;
                     shotTimer = 1.55f / fireRateMult;
                 }
                 return;
@@ -181,6 +191,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.42f, 0.11f, 0.95f, 1.12f
                 );
+                shotFlashTimer = 0.16f;
                 shotTimer = 0.72f / fireRateMult;
             }
             case SPIRAL_RING -> {
@@ -200,6 +211,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.46f, 0.12f, 1.02f, 1.16f
                 );
+                shotFlashTimer = 0.16f;
                 shotTimer = 0.88f / fireRateMult;
             }
             case ARTILLERY_MORTAR -> {
@@ -217,6 +229,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.65f, 0.10f, 0.72f, 0.84f
                 );
+                shotFlashTimer = 0.18f;
                 shotTimer = 1.25f / fireRateMult;
             }
             case FLAK_WAVE -> {
@@ -233,6 +246,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.50f, 0.10f, 0.88f, 1.02f
                 );
+                shotFlashTimer = 0.16f;
                 shotTimer = 0.84f / fireRateMult;
             }
             default -> shotTimer = 1.0f;
@@ -292,6 +306,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.56f, 0.12f, 0.80f, 1.05f
                 );
+                shotFlashTimer = 0.18f;
                 shotTimer = 0.52f / rateMult;
             }
         } else if (corePatternIndex == 1) {
@@ -317,6 +332,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.56f, 0.12f, 0.80f, 1.05f
                 );
+                shotFlashTimer = 0.18f;
                 shotTimer = 0.92f / rateMult;
             }
         } else {
@@ -345,6 +361,7 @@ public class BossPart extends CombatTarget {
                 AudioManager.getInstance().playSoundThrottled(
                     AssetsManager.SFX_ENEMY_SHOOT, 0.56f, 0.12f, 0.80f, 1.05f
                 );
+                shotFlashTimer = 0.18f;
                 shotTimer = 1.15f / rateMult;
             }
         }
@@ -374,14 +391,62 @@ public class BossPart extends CombatTarget {
         if (!active || batch == null) return;
         if (partType == PartType.TURRET && riseProgress <= 0.02f) return;
 
-        TextureRegion region = entitySprite.resolve();
+        TextureRegion region;
+        if (partType == PartType.TURRET && entitySprite.getFrameCount() >= 6) {
+            int frameIdx = switch (partState) {
+                case INACTIVE -> ((int) (stateTime * 3f)) % 2;
+                case FIRING -> {
+                    if (shotFlashTimer > 0f) yield 3;
+                    if (attackPattern == AttackPattern.RAILGUN && telegraphTimer > 0f) {
+                        yield (((int) (stateTime * 14f)) % 2 == 0) ? 2 : 3;
+                    }
+                    yield 2;
+                }
+                case VULNERABLE -> 4 + (((int) (stateTime * 8f)) % 2);
+            };
+            region = entitySprite.resolveFrame(frameIdx);
+        } else if (partType == PartType.CORE && entitySprite.getFrameCount() >= 4) {
+            int frameIdx = invulnerable
+                ? (((int) (stateTime * 4f)) % 2)
+                : (shotFlashTimer > 0f ? 3 : 2);
+            region = entitySprite.resolveFrame(frameIdx);
+        } else {
+            region = entitySprite.resolve();
+        }
         if (region == null) return;
 
         float dx = x + getShakeOffsetX();
         float visibleH = (partType == PartType.TURRET) ? height * riseProgress : height;
-        float drawX = faceLeft ? (dx + width) : dx;
-        float drawW = faceLeft ? -width : width;
-        batch.draw(region, drawX, y, drawW, visibleH);
+
+        if (hitFlashTimer > 0f) {
+            batch.setColor(1f, 0.45f, 0.45f, 1f);
+        } else if (immuneFlashTimer > 0f) {
+            batch.setColor(0.65f, 0.96f, 1f, 1f);
+        } else if (partType == PartType.TURRET && partState == PartState.VULNERABLE) {
+            float pulse = 0.88f + 0.12f * (float) Math.sin(stateTime * 12f);
+            batch.setColor(1f, 0.94f * pulse + 0.06f, 0.72f, 1f);
+        } else {
+            batch.setColor(Color.WHITE);
+        }
+
+        if (partType == PartType.TURRET && riseProgress < 0.99f) {
+            int srcH = Math.max(1, Math.round(region.getRegionHeight() * riseProgress));
+            TextureRegion clipped = new TextureRegion(
+                region.getTexture(),
+                region.getRegionX(),
+                region.getRegionY(),
+                region.getRegionWidth(),
+                srcH
+            );
+            float drawX = faceLeft ? (dx + width) : dx;
+            float drawW = faceLeft ? -width : width;
+            batch.draw(clipped, drawX, y, drawW, visibleH);
+        } else {
+            float drawX = faceLeft ? (dx + width) : dx;
+            float drawW = faceLeft ? -width : width;
+            batch.draw(region, drawX, y, drawW, visibleH);
+        }
+        batch.setColor(Color.WHITE);
     }
 
     @Override

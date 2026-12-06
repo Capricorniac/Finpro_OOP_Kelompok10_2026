@@ -1,11 +1,10 @@
 package com.shatteringrealm.game.weapons;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.shatteringrealm.game.entities.player.Player;
 import com.shatteringrealm.game.entities.projectiles.Projectile;
@@ -13,6 +12,7 @@ import com.shatteringrealm.game.entities.projectiles.ProjectileEffect;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
 import com.shatteringrealm.game.entities.projectiles.WallBehavior;
 import com.shatteringrealm.game.managers.AssetsManager;
+import com.shatteringrealm.game.managers.AudioManager;
 import com.shatteringrealm.game.systems.ProjectileManager;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,6 +92,9 @@ public class WarAxeWeapon implements Weapon {
         cooldownTimer = cooldown * cooldownMultiplier;
         swingTimer = SWING_DURATION;
         player.lockMovement(movementLockDuration);
+        AudioManager.getInstance().playSound(
+            AssetsManager.SFX_AXE_CLEAVE, 0.85f, MathUtils.random(0.94f, 1.06f), 0f
+        );
         parryOverlappingProjectiles(player, projectileManager);
 
         if (shockwaveOnSwing && projectileManager != null) {
@@ -193,34 +196,14 @@ public class WarAxeWeapon implements Weapon {
 
     @Override
     public void render(ShapeRenderer sr, SpriteBatch batch, Player player) {
-        TextureRegion axeTex = AssetsManager.getInstance().getWeaponRegion(WeaponType.WAR_AXE);
-        if (batch == null || axeTex == null || player == null) {
-            renderDebug(sr, player);
+        if (player == null) return;
+        AssetsManager assets = AssetsManager.getInstance();
+        if (batch != null && assets.hasIntegratedPlayerSprites(WeaponType.WAR_AXE)) {
             return;
         }
-
-        // Translucent cleave + gold perfect-parry window + dash deflect barrier
-        if (dashUpgradeUnlocked && player.isDashing() && sr != null) {
-            Rectangle b = player.getBounds();
-            sr.begin(ShapeRenderer.ShapeType.Line);
-            sr.setColor(Color.ORANGE);
-            sr.rect(b.x - 4f, b.y - 4f, b.width + 8f, b.height + 8f);
-            sr.end();
-        }
-        Rectangle cleave = getMeleeHitbox(player);
-        if (cleave != null && sr != null) {
-            Rectangle perfectBox = getPerfectParryHitbox(player);
-            Gdx.gl.glEnable(GL20.GL_BLEND);
-            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            sr.setColor(1f, 0.50f, 0.31f, 0.26f);
-            sr.rect(cleave.x, cleave.y, cleave.width, cleave.height);
-            if (perfectBox != null) {
-                sr.setColor(1f, 0.84f, 0f, 0.55f);
-                sr.rect(perfectBox.x, perfectBox.y, perfectBox.width, perfectBox.height);
-            }
-            sr.end();
-            Gdx.gl.glDisable(GL20.GL_BLEND);
+        TextureRegion axeTex = assets.getWeaponRegion(WeaponType.WAR_AXE);
+        if (batch == null || axeTex == null) {
+            return;
         }
 
         boolean facingRight = player.isFacingRight();
@@ -260,29 +243,11 @@ public class WarAxeWeapon implements Weapon {
 
     @Override
     public void renderDebug(ShapeRenderer sr, Player player) {
-        if (sr == null || player == null) return;
+        // Colored hitbox/hurtbox debug shapes intentionally removed
+    }
 
-        // dash deflection barrier outline when dash upgrade is unlocked
-        if (dashUpgradeUnlocked && player.isDashing()) {
-            Rectangle b = player.getBounds();
-            sr.begin(ShapeRenderer.ShapeType.Line);
-            sr.setColor(Color.ORANGE);
-            sr.rect(b.x - 4f, b.y - 4f, b.width + 8f, b.height + 8f);
-            sr.end();
-        }
-
-        Rectangle cleave = getMeleeHitbox(player);
-        if (cleave != null) {
-            Rectangle perfectBox = getPerfectParryHitbox(player);
-            sr.begin(ShapeRenderer.ShapeType.Filled);
-            sr.setColor(Color.CORAL);
-            sr.rect(cleave.x, cleave.y, cleave.width, cleave.height);
-            if (perfectBox != null) {
-                sr.setColor(Color.GOLD);
-                sr.rect(perfectBox.x, perfectBox.y, perfectBox.width, perfectBox.height);
-            }
-            sr.end();
-        }
+    public float getSwingProgress() {
+        return swingTimer > 0f ? 1f - (swingTimer / SWING_DURATION) : 0f;
     }
 
     // buff modifiers
