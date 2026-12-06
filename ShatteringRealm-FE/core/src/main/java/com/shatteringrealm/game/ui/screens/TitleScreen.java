@@ -93,6 +93,10 @@ public class TitleScreen extends ScreenAdapter {
         shapeRenderer = new ShapeRenderer();
         batch = new SpriteBatch();
 
+        if (game.getSaveManager() != null) {
+            game.getSaveManager().loadAndSync(progress -> {});
+        }
+
         AssetsManager assets = game.getAssetsManager();
         if (assets != null) {
             assets.initializeCustomAssets();
