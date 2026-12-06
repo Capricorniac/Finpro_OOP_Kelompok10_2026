@@ -13,17 +13,17 @@ public class PlayerProgress {
     @Column(name = "player_id", unique = true, nullable = false)
     private String playerId;
 
-    @Column(name = "selected_weapon", nullable = false)
+    @Column(name = "selected_weapon")
     private String selectedWeapon;
 
     @Column(nullable = false)
-    private int score;
+    private Integer score = 0;
 
     @Column(nullable = false)
-    private int level;
+    private Integer level = 1;
 
     @Column(nullable = false)
-    private int stage;
+    private Integer stage = 1;
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
@@ -42,6 +42,9 @@ public class PlayerProgress {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        if (this.score == null) this.score = 0;
+        if (this.level == null) this.level = 1;
+        if (this.stage == null) this.stage = 1;
     }
 
     public Long getId() { return id; }
@@ -53,14 +56,14 @@ public class PlayerProgress {
     public String getSelectedWeapon() { return selectedWeapon; }
     public void setSelectedWeapon(String selectedWeapon) { this.selectedWeapon = selectedWeapon; }
 
-    public int getScore() { return score; }
-    public void setScore(int score) { this.score = score; }
+    public Integer getScore() { return score != null ? score : 0; }
+    public void setScore(Integer score) { this.score = score != null ? score : 0; }
 
-    public int getLevel() { return level; }
-    public void setLevel(int level) { this.level = level; }
+    public Integer getLevel() { return level != null ? level : 1; }
+    public void setLevel(Integer level) { this.level = level != null ? level : 1; }
 
-    public int getStage() { return stage; }
-    public void setStage(int stage) { this.stage = stage; }
+    public Integer getStage() { return stage != null ? stage : 1; }
+    public void setStage(Integer stage) { this.stage = stage != null ? stage : 1; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

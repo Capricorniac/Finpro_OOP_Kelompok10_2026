@@ -15,12 +15,18 @@ import com.shatteringrealm.game.systems.PlayerUpgrades;
 import com.shatteringrealm.game.ui.screens.GameScreen;
 import com.shatteringrealm.game.ui.screens.LoadingScreen;
 import com.shatteringrealm.game.weapons.WeaponType;
+import com.shatteringrealm.game.managers.SaveManager;
+import com.shatteringrealm.game.network.PlayerProgressDTO;
+import com.shatteringrealm.game.network.ProgressApiClient;
 
 public class ShatteringRealmGame extends Game {
 
     private AssetsManager assetsManager;
     private AudioManager audioManager;
     private GameStateManager stateManager;
+    private ProgressApiClient apiClient;
+    private SaveManager saveManager;
+    private PlayerProgressDTO currentProgress;
 
     @Override
     public void create() {
@@ -28,6 +34,10 @@ public class ShatteringRealmGame extends Game {
         audioManager = new AudioManager(assetsManager);
         GameSettings.getInstance().syncAudioVolume(audioManager.getMasterVolume());
         stateManager = new GameStateManager();
+
+        this.apiClient = new ProgressApiClient();
+        this.saveManager = new SaveManager(apiClient);
+        this.currentProgress = saveManager.getLocalProgress();
 
         GameScreen.LevelType devStart = DevConfig.resolveStartLevel();
         if (devStart != null) {
@@ -97,6 +107,18 @@ public class ShatteringRealmGame extends Game {
 
     public AudioManager getAudioManager() {
         return audioManager;
+    }
+
+    public ProgressApiClient getApiClient() {
+        return apiClient;
+    }
+
+    public SaveManager getSaveManager() {
+        return saveManager;
+    }
+
+    public PlayerProgressDTO getCurrentProgress() {
+        return currentProgress;
     }
 
     @Override

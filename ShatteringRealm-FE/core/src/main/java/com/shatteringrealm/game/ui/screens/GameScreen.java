@@ -60,6 +60,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import com.shatteringrealm.game.network.PlayerProgressDTO;
 
 /**
  * Main gameplay screen handling the Training Room, Land Battleship Boss Level,
@@ -114,6 +115,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     private final ShatteringRealmGame game;
     private final LevelState levelState;
     private final WeaponType startingWeapon;
+    private WeaponType lastSavedWeapon = null;
     private final PlayerUpgrades upgrades;
     private final boolean startAtBoss;
     private final RunStats runStats;
@@ -242,6 +244,10 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         floatingText = new FloatingDamageText();
 
         world = levelState.createWorld();
+
+        if (levelState instanceof TrainingRoomState && game.getSaveManager() != null) {
+            game.getSaveManager().startNewRun();
+        }
 
         player = new Player(world.getSpawnX(), world.getSpawnY());
         if (startingWeapon != null) {
@@ -546,6 +552,8 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     }
 
     private void openEndScreen(boolean victory) {
+        WeaponType finalWeapon = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
+        saveRunData(finalWeapon, getLevelNumber(levelState), victory);
         RunStats snapshot = runStats.copy();
         snapshot.setVictory(victory);
         snapshot.setDifficulty(GameSettings.getInstance().getDifficulty());
@@ -594,6 +602,14 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         }
         projectileManager.update(dt, world);
         player.updateWeaponCombat(projectileManager);
+
+        if (player.hasWeapon()) {
+            WeaponType equippedNow = player.getWeapon().getType();
+            if (equippedNow != lastSavedWeapon) {
+                lastSavedWeapon = equippedNow;
+                saveRunData(equippedNow, getLevelNumber(levelState), false);
+            }
+        }
 
         if (player.getWeapon() instanceof WarAxeWeapon axe) {
             for (WarAxeWeapon.ParryEvent ev : axe.consumeParryEvents()) {
@@ -1280,6 +1296,7 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
     @Override
     public void transitionToNextLevel(LevelState nextLevel) {
         WeaponType equipped = player.hasWeapon() ? player.getWeapon().getType() : startingWeapon;
+        saveRunData(equipped, getLevelNumber(nextLevel), false);
         game.setState(new GameScreen(game, nextLevel, equipped, upgrades.copy(), false, runStats.copy()));
         dispose();
     }
@@ -1490,5 +1507,20 @@ public class GameScreen extends ScreenAdapter implements GameState, LevelContext
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (batch != null) batch.dispose();
         if (ownsFallbackFont && fallbackFont != null) fallbackFont.dispose();
+    }
+
+    private int getLevelNumber(LevelState state) {
+        if (state instanceof ChineseTempleState) return 1;
+        if (state instanceof BattleshipBossState) return 2;
+        if (state instanceof PlagueStreetState) return 3;
+        if (state instanceof GrotesqueHeartState) return 4;
+        return 0;
+    }
+
+    private void saveRunData(WeaponType weapon, int reachedLevel, boolean victory) {
+        if (game.getSaveManager() == null) return;
+        String weaponName = (weapon != null) ? weapon.name() : null;
+        int currentScore = runStats.getEnemiesKilled() * 100 + (victory ? 1000 : 0);
+        game.getSaveManager().saveProgress(weaponName, currentScore, reachedLevel, reachedLevel);
     }
 }
