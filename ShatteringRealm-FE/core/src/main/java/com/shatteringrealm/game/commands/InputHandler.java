@@ -8,6 +8,7 @@ import com.shatteringrealm.game.commands.attackCommand.EquipWeaponCommand;
 import com.shatteringrealm.game.commands.attackCommand.FireProjectileCommand;
 import com.shatteringrealm.game.commands.movementCommand.*;
 import com.shatteringrealm.game.entities.projectiles.ProjectileType;
+import com.shatteringrealm.game.systems.DevConfig;
 import com.shatteringrealm.game.systems.GameSettings;
 import com.shatteringrealm.game.weapons.WeaponType;
 
@@ -104,25 +105,27 @@ public class InputHandler {
         }
         activeCommands.add(Gdx.input.isKeyPressed(keyAttack) ? attackHoldOn : attackHoldOff);
 
-        // debug hotkeys
-        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) {
-            activeCommands.add(fireArrowCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2)) {
-            activeCommands.add(fireBulletCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) {
-            activeCommands.add(fireMagicCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_4)) {
-            activeCommands.add(fireShockwaveCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_5)) {
-            activeCommands.add(fireCustomCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_6)) {
-            activeCommands.add(equipBowCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_7)) {
-            activeCommands.add(equipDualBladesCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_8)) {
-            activeCommands.add(equipWarAxeCommand);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_0)) {
-            activeCommands.add(unequipWeaponCommand);
+        // debug hotkeys (only active when dev mode has been unlocked)
+        if (DevConfig.isDevUnlocked()) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) {
+                activeCommands.add(fireArrowCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2)) {
+                activeCommands.add(fireBulletCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) {
+                activeCommands.add(fireMagicCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_4)) {
+                activeCommands.add(fireShockwaveCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_5)) {
+                activeCommands.add(fireCustomCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_6)) {
+                activeCommands.add(equipBowCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_7)) {
+                activeCommands.add(equipDualBladesCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_8)) {
+                activeCommands.add(equipWarAxeCommand);
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_0)) {
+                activeCommands.add(unequipWeaponCommand);
+            }
         }
 
         return activeCommands;

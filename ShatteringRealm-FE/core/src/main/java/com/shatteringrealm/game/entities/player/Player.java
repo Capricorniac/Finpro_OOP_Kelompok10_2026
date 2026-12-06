@@ -63,6 +63,7 @@ public class Player {
     private float postHitIFrameTimer = 0f;
     private float dashIFrameTimer = 0f;
     private boolean dashGrantsIFrames = true;
+    private boolean godMode = false;
     private float bleedTickTimer = 0f;
     private int bleedTicksRemaining = 0;
     private int bleedRemainingDamage = 0;
@@ -246,7 +247,10 @@ public class Player {
         if (weapon != null)        weapon.update(dt);
 
         // tick bleed DOT (bypasses i-frames without granting post-hit i-frames)
-        if (bleedTicksRemaining > 0 && hp > 0) {
+        if (godMode) {
+            bleedTicksRemaining = 0;
+            bleedRemainingDamage = 0;
+        } else if (bleedTicksRemaining > 0 && hp > 0) {
             bleedTickTimer -= dt;
             if (bleedTickTimer <= 0f) {
                 int tickDmg = Math.max(1, (int) Math.ceil((double) bleedRemainingDamage / bleedTicksRemaining));
@@ -299,7 +303,7 @@ public class Player {
             vy = 0; // no gravity during dash
             if (dashTimer <= 0) {
                 dashing = false;
-                vx = dashDir * RUN_SPEED; // carry momentum
+                vx = dashDir * RUN_SPEED * getMovementSpeedMultiplier(); // carry momentum
             }
         }
 
@@ -322,8 +326,13 @@ public class Player {
 
         // horizontal movement
         if (!dashing && !rolling) {
-            float accel = grounded ? ACCELERATION : AIR_ACCEL;
+            float speedMult = getMovementSpeedMultiplier();
+            float maxRunSpeed = RUN_SPEED * speedMult;
+            float accel = (grounded ? ACCELERATION : AIR_ACCEL) * (speedMult < 1f ? 0.7f : 1f);
             float decel = grounded ? DECELERATION : AIR_DECEL;
+            if (speedMult < 1f && Math.abs(vx) > maxRunSpeed) {
+                decel = Math.max(decel, DECELERATION);
+            }
 
             if (movementLockTimer > 0f) {
                 vx = 0f;
@@ -331,8 +340,19 @@ public class Player {
                 // during wall jump lock, force horizontal direction
                 vx = wallJumpDir * WALL_JUMP_X;
             } else if (inputX != 0) {
-                vx += inputX * accel * dt;
-                if (Math.abs(vx) > RUN_SPEED) vx = Math.signum(vx) * RUN_SPEED;
+                if (Math.abs(vx) > maxRunSpeed && Math.signum(vx) == inputX) {
+                    float brake = DECELERATION * 1.5f * dt;
+                    if (vx > 0f) {
+                        vx = Math.max(maxRunSpeed, vx - brake);
+                    } else {
+                        vx = Math.min(-maxRunSpeed, vx + brake);
+                    }
+                } else {
+                    vx += inputX * accel * dt;
+                    if (Math.signum(vx) == inputX && Math.abs(vx) > maxRunSpeed) {
+                        vx = inputX * maxRunSpeed;
+                    }
+                }
             } else {
                 // Decelerate to zero
                 if (vx > 0) {
@@ -705,11 +725,24 @@ public class Player {
     }
 
     public boolean isInvulnerable() {
-        return postHitIFrameTimer > 0f || rolling || (dashGrantsIFrames && (dashing || dashIFrameTimer > 0f));
+        return godMode || postHitIFrameTimer > 0f || rolling || (dashGrantsIFrames && (dashing || dashIFrameTimer > 0f));
+    }
+
+    public boolean isGodMode() {
+        return godMode;
+    }
+
+    public void setGodMode(boolean godMode) {
+        this.godMode = godMode;
+        if (godMode) {
+            this.bleedTicksRemaining = 0;
+            this.bleedRemainingDamage = 0;
+            this.hp = this.maxHp;
+        }
     }
 
     public void applyBleed(float maxHpFraction, float durationSeconds) {
-        if (hp <= 0 || maxHpFraction <= 0f) return;
+        if (godMode || hp <= 0 || maxHpFraction <= 0f) return;
         int total = Math.max(1, Math.round(maxHp * maxHpFraction));
         int ticks = Math.max(1, Math.round(durationSeconds));
         this.bleedRemainingDamage = total;
@@ -726,7 +759,7 @@ public class Player {
     }
 
     public int takeDamage(int amount) {
-        if (amount <= 0 || hp <= 0 || isInvulnerable()) {
+        if (godMode || amount <= 0 || hp <= 0 || isInvulnerable()) {
             return 0;
         }
         hp = Math.max(0, hp - amount);
@@ -764,6 +797,11 @@ public class Player {
         this.wallJumpLockTimer = 0f;
         this.movementLockTimer = 0f;
     }
+    public float getMovementSpeedMultiplier() {
+        return (weapon != null) ? weapon.getMovementSpeedMultiplier() : 1.0f;
+    }
+
+    public float getVx() { return vx; }
     public float getVy() { return vy; }
     public int getHp() { return hp; }
     public int getMaxHp() { return maxHp; }

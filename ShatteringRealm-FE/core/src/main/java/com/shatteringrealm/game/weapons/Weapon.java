@@ -16,6 +16,7 @@ public interface Weapon {
     void attack(Player player, ProjectileManager projectileManager);
     default void setAttackHeld(boolean held, Player player, ProjectileManager projectileManager) {}
     default float getExtraDashIFrames() { return 0f; }
+    default float getMovementSpeedMultiplier() { return 1.0f; }
     default void setHomingTargets(java.util.List<? extends com.shatteringrealm.game.entities.GameObject> targets) {}
     default void setDashUpgradeUnlocked(boolean unlocked) {}
     default boolean isDashUpgradeUnlocked() { return false; }

@@ -17,6 +17,7 @@ public final class GameSettings {
     private float audioVolume = 0.8f;
     private float brightness = 1.0f;
     private Difficulty difficulty = Difficulty.NORMAL;
+    private String playerUsername = "";
 
     // Rebindable keyboard controls
     private int keyLeft = Input.Keys.A;
@@ -66,6 +67,14 @@ public final class GameSettings {
 
     public void setDifficulty(Difficulty difficulty) {
         this.difficulty = (difficulty != null) ? difficulty : Difficulty.NORMAL;
+    }
+
+    public String getPlayerUsername() {
+        return playerUsername;
+    }
+
+    public void setPlayerUsername(String playerUsername) {
+        this.playerUsername = (playerUsername != null) ? playerUsername.trim() : "";
     }
 
     public int getKeyLeft() { return keyLeft; }

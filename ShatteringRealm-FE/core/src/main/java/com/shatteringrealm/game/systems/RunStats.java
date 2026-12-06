@@ -9,11 +9,20 @@ import java.util.Map;
 
 // tracks per-run summary stats displayed on the end screen
 public class RunStats {
+    private String playerUsername = "";
     private int enemiesKilled = 0;
     private WeaponType weaponUsed = null;
     private Difficulty difficulty = Difficulty.NORMAL;
     private final List<String> chosenBuffs = new ArrayList<>();
     private boolean victory = false;
+
+    public String getPlayerUsername() {
+        return playerUsername;
+    }
+
+    public void setPlayerUsername(String playerUsername) {
+        this.playerUsername = (playerUsername != null) ? playerUsername.trim() : "";
+    }
 
     public void incrementEnemiesKilled() {
         enemiesKilled++;
@@ -86,6 +95,7 @@ public class RunStats {
 
     public RunStats copy() {
         RunStats clone = new RunStats();
+        clone.playerUsername = this.playerUsername;
         clone.enemiesKilled = this.enemiesKilled;
         clone.weaponUsed = this.weaponUsed;
         clone.difficulty = this.difficulty;

@@ -39,7 +39,7 @@ public class TrainingRoomState implements LevelState {
                 ctx.getFloatingText().spawn(player.getX(), player.getY() + Player.HEIGHT + 12f,
                     "Equip a weapon first!", Color.SALMON);
             } else {
-                ctx.openDifficultySelect();
+                ctx.openUsernamePrompt();
             }
         }
     }

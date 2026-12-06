@@ -15,6 +15,7 @@ public interface LevelContext {
     void triggerScreenShake(float duration, float intensity);
     void spawnBlast(float x, float y, float maxRadius);
     void showBanner(String speaker, String text, float duration, String sfxPopup, float sfxDuration);
+    default void openUsernamePrompt() { openDifficultySelect(); }
     void openDifficultySelect();
     void openUpgradeSelect(int levelIndex);
     default void openUpgradeSelect() { openUpgradeSelect(1); }

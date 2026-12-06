@@ -12,11 +12,15 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.shatteringrealm.game.ShatteringRealmGame;
 import com.shatteringrealm.game.managers.AssetsManager;
 import com.shatteringrealm.game.managers.AudioManager;
+import com.shatteringrealm.game.managers.SaveManager;
+import com.shatteringrealm.game.network.PlayerProgressDTO;
+import com.shatteringrealm.game.network.ProgressApiClient;
 import com.shatteringrealm.game.patterns.state.GameState;
 import com.shatteringrealm.game.patterns.state.ScreenState;
 import com.shatteringrealm.game.patterns.state.TrainingRoomState;
@@ -32,6 +36,7 @@ public class EndScreen extends ScreenAdapter implements GameState {
     private static final float UI_HEIGHT = 720f;
     private static final int MAX_VISIBLE_BUFF_LINES = 6;
     private static final String[] OPTIONS = {
+        "View Leaderboard",
         "Return to Training Room",
         "Return to Title Screen"
     };
@@ -54,6 +59,12 @@ public class EndScreen extends ScreenAdapter implements GameState {
 
     private int menuIndex = 0;
     private boolean disposed = false;
+
+    private boolean showingLeaderboard = false;
+    private boolean leaderboardLoading = false;
+    private boolean leaderboardOffline = false;
+    private String leaderboardStatus = null;
+    private Array<PlayerProgressDTO> leaderboardEntries = new Array<>();
 
     public EndScreen(ShatteringRealmGame game, RunStats stats) {
         this.game = game;
@@ -105,6 +116,20 @@ public class EndScreen extends ScreenAdapter implements GameState {
     public void update(float dt) {
         if (disposed || Gdx.input == null) return;
 
+        if (showingLeaderboard) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+                AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.55f, 1.05f, 0f);
+                fetchLeaderboard();
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)
+                || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
+                || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
+                || Gdx.input.isKeyJustPressed(Input.Keys.BACKSPACE)) {
+                AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.55f, 0.85f, 0f);
+                showingLeaderboard = false;
+            }
+            return;
+        }
+
         boolean up = Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W);
         boolean down = Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S);
         boolean confirm = Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
@@ -121,11 +146,15 @@ public class EndScreen extends ScreenAdapter implements GameState {
         if (confirm) {
             AudioManager.getInstance().playSound(AssetsManager.SFX_UI_SELECT, 0.60f, 1.18f, 0f);
             if (menuIndex == 0) {
+                showingLeaderboard = true;
+                fetchLeaderboard();
+            } else if (menuIndex == 1) {
                 game.setState(new GameScreen(game, new TrainingRoomState(), null));
+                dispose();
             } else {
                 game.setState(new ScreenState(new TitleScreen(game)));
+                dispose();
             }
-            dispose();
         }
     }
 
@@ -163,8 +192,14 @@ public class EndScreen extends ScreenAdapter implements GameState {
             Gdx.gl.glDisable(GL20.GL_BLEND);
         }
 
+        if (showingLeaderboard) {
+            renderLeaderboardPanel();
+            GameSettings.getInstance().renderBrightnessOverlay(shapeRenderer, UI_WIDTH, UI_HEIGHT);
+            return;
+        }
+
         float boxW = 760f;
-        float boxH = 560f;
+        float boxH = 590f;
         float boxX = (UI_WIDTH - boxW) / 2f;
         float boxY = (UI_HEIGHT - boxH) / 2f;
 
@@ -181,14 +216,16 @@ public class EndScreen extends ScreenAdapter implements GameState {
         shapeRenderer.setColor(accentColor);
         shapeRenderer.rect(boxX + 4f, boxY + 4f, boxW - 8f, boxH - 8f);
         shapeRenderer.line(boxX + 36f, boxY + boxH - 106f, boxX + boxW - 36f, boxY + boxH - 106f);
-        shapeRenderer.line(boxX + 36f, boxY + 132f, boxX + boxW - 36f, boxY + 132f);
+        shapeRenderer.line(boxX + 36f, boxY + 144f, boxX + boxW - 36f, boxY + 144f);
         shapeRenderer.end();
 
         batch.begin();
         String title = stats.isVictory() ? "Victory!" : "Game Over";
-        String subtitle = stats.isVictory()
+        String baseSubtitle = stats.isVictory()
             ? "You conquered all realms!"
             : "Your run has ended.";
+        String user = stats.getPlayerUsername();
+        String subtitle = (user != null && !user.isBlank()) ? (user + " — " + baseSubtitle) : baseSubtitle;
         drawCenteredText(headerFont, title, UI_WIDTH / 2f, boxY + boxH - 28f, 1.05f, accentColor);
         drawCenteredText(bodyFont, subtitle, UI_WIDTH / 2f, boxY + boxH - 76f, 1.0f, Color.LIGHT_GRAY);
 
@@ -237,18 +274,159 @@ public class EndScreen extends ScreenAdapter implements GameState {
             drawLeftText(bodyFont, "+ " + remaining + " more", valueX, rowY - drawnRows * 26f, 0.92f, Color.LIGHT_GRAY);
         }
 
-        float optionY = boxY + 106f;
+        SaveManager sm = (game != null) ? game.getSaveManager() : null;
+        if (sm != null) {
+            ProgressApiClient.ConnectionStatus conn = sm.getConnectionStatus();
+            Color statusColor = sm.isSyncInFlight()
+                ? Color.CYAN
+                : (conn == ProgressApiClient.ConnectionStatus.ONLINE
+                    ? Color.LIME
+                    : (conn == ProgressApiClient.ConnectionStatus.OFFLINE ? Color.SALMON : Color.LIGHT_GRAY));
+            drawCenteredText(bodyFont, sm.getStatusNotice(), UI_WIDTH / 2f, boxY + 168f, 0.88f, statusColor);
+        }
+
+        float optionY = boxY + 124f;
         for (int i = 0; i < OPTIONS.length; i++) {
             boolean selected = (i == menuIndex);
             String label = selected ? "> " + OPTIONS[i] + " <" : OPTIONS[i];
-            drawCenteredText(menuFont, label, UI_WIDTH / 2f, optionY - i * 36f, 1.0f, selected ? Color.GOLD : Color.WHITE);
+            drawCenteredText(menuFont, label, UI_WIDTH / 2f, optionY - i * 30f, 0.94f, selected ? Color.GOLD : Color.WHITE);
         }
 
         drawCenteredText(bodyFont, "W/S or Arrows: Move  -  ENTER / SPACE: Confirm",
-            UI_WIDTH / 2f, boxY + 26f, 0.90f, Color.GRAY);
+            UI_WIDTH / 2f, boxY + 24f, 0.90f, Color.GRAY);
         batch.end();
 
         GameSettings.getInstance().renderBrightnessOverlay(shapeRenderer, UI_WIDTH, UI_HEIGHT);
+    }
+
+    private void fetchLeaderboard() {
+        if (game == null || game.getApiClient() == null) {
+            leaderboardLoading = false;
+            leaderboardOffline = true;
+            leaderboardStatus = "Backend API unavailable — showing local run summary";
+            return;
+        }
+        leaderboardLoading = true;
+        leaderboardOffline = false;
+        leaderboardStatus = "Loading top 10 from server...";
+        game.getApiClient().loadLeaderboard(
+            list -> {
+                if (disposed) return;
+                leaderboardEntries = (list != null) ? list : new Array<>();
+                leaderboardLoading = false;
+                leaderboardOffline = false;
+                leaderboardStatus = leaderboardEntries.size == 0
+                    ? "Server Online — No runs recorded yet."
+                    : "Live Top 10 Leaderboard (localhost:8081)";
+            },
+            err -> {
+                if (disposed) return;
+                leaderboardLoading = false;
+                leaderboardOffline = true;
+                leaderboardStatus = "Backend server offline (localhost:8081) — showing local profile";
+            }
+        );
+    }
+
+    private void renderLeaderboardPanel() {
+        float boxW = 900f;
+        float boxH = 540f;
+        float boxX = (UI_WIDTH - boxW) / 2f;
+        float boxY = (UI_HEIGHT - boxH) / 2f;
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        shapeRenderer.setColor(0.08f, 0.09f, 0.14f, 1f);
+        shapeRenderer.rect(boxX, boxY, boxW, boxH);
+        shapeRenderer.end();
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(Color.WHITE);
+        shapeRenderer.rect(boxX, boxY, boxW, boxH);
+        shapeRenderer.rect(boxX + 3f, boxY + 3f, boxW - 6f, boxH - 6f);
+        shapeRenderer.setColor(0.32f, 0.36f, 0.48f, 1f);
+        shapeRenderer.rect(boxX + 36f, boxY + 68f, boxW - 72f, boxH - 166f);
+        shapeRenderer.line(boxX + 36f, boxY + boxH - 134f, boxX + boxW - 36f, boxY + boxH - 134f);
+        shapeRenderer.end();
+
+        batch.begin();
+        drawCenteredText(headerFont, "Leaderboard", UI_WIDTH / 2f, boxY + boxH - 26f, 0.95f, Color.GOLD);
+
+        Color statusCol = leaderboardLoading ? Color.CYAN : (leaderboardOffline ? Color.SALMON : Color.LIME);
+        drawCenteredText(bodyFont, leaderboardStatus != null ? leaderboardStatus : "",
+            UI_WIDTH / 2f, boxY + boxH - 74f, 0.88f, statusCol);
+
+        float colRankX = boxX + 58f;
+        float colPlayerX = boxX + 125f;
+        float colScoreX = boxX + 430f;
+        float colLvlX = boxX + 575f;
+        float colWeaponX = boxX + 690f;
+        float headerY = boxY + boxH - 108f;
+
+        drawLeftText(menuFont, "#", colRankX, headerY, 0.80f, Color.GOLD);
+        drawLeftText(menuFont, "Player", colPlayerX, headerY, 0.80f, Color.GOLD);
+        drawLeftText(menuFont, "Score", colScoreX, headerY, 0.80f, Color.GOLD);
+        drawLeftText(menuFont, "Best Lvl", colLvlX, headerY, 0.80f, Color.GOLD);
+        drawLeftText(menuFont, "Weapon", colWeaponX, headerY, 0.80f, Color.GOLD);
+
+        String activeUser = (stats.getPlayerUsername() != null && !stats.getPlayerUsername().isBlank())
+            ? stats.getPlayerUsername()
+            : GameSettings.getInstance().getPlayerUsername();
+        float rowStartY = boxY + boxH - 154f;
+        float rowStep = 32f;
+
+        if (leaderboardLoading) {
+            drawCenteredText(menuFont, "Connecting to localhost:8081...", UI_WIDTH / 2f, boxY + boxH * 0.46f, 0.90f, Color.CYAN);
+        } else if (leaderboardOffline) {
+            drawCenteredText(menuFont, "Could not reach backend server.", UI_WIDTH / 2f, boxY + boxH * 0.56f, 0.92f, Color.SALMON);
+            SaveManager sm = (game != null) ? game.getSaveManager() : null;
+            if (sm != null && sm.hasNamedProfile()) {
+                PlayerProgressDTO local = sm.getLocalProgress();
+                drawLeftText(bodyFont, "Local", colRankX, rowStartY - 120f, 0.90f, Color.GOLD);
+                drawLeftText(bodyFont, truncate(local.playerId, 18), colPlayerX, rowStartY - 120f, 0.90f, Color.GOLD);
+                drawLeftText(bodyFont, String.valueOf(local.score), colScoreX, rowStartY - 120f, 0.90f, Color.GOLD);
+                drawLeftText(bodyFont, "Lvl " + local.level, colLvlX, rowStartY - 120f, 0.90f, Color.GOLD);
+                drawLeftText(bodyFont, formatWeaponLabel(local.selectedWeapon), colWeaponX, rowStartY - 120f, 0.90f, Color.CYAN);
+            } else {
+                drawCenteredText(bodyFont, "Offline mode — local progress retained on this device.",
+                    UI_WIDTH / 2f, boxY + boxH * 0.44f, 0.90f, Color.LIGHT_GRAY);
+            }
+        } else if (leaderboardEntries.size == 0) {
+            drawCenteredText(bodyFont, "No leaderboard entries yet.", UI_WIDTH / 2f, boxY + boxH * 0.46f, 0.95f, Color.LIGHT_GRAY);
+        } else {
+            int maxRows = Math.min(10, leaderboardEntries.size);
+            for (int i = 0; i < maxRows; i++) {
+                PlayerProgressDTO entry = leaderboardEntries.get(i);
+                float ry = rowStartY - i * rowStep;
+                boolean isSelf = activeUser != null && !activeUser.isBlank()
+                    && activeUser.equals(entry.playerId);
+                Color rowColor = isSelf ? Color.GOLD : (i == 0 ? Color.CYAN : Color.WHITE);
+                drawLeftText(bodyFont, (i + 1) + ".", colRankX, ry, 0.88f, rowColor);
+                drawLeftText(bodyFont, truncate(entry.playerId, 18), colPlayerX, ry, 0.88f, rowColor);
+                drawLeftText(bodyFont, String.valueOf(entry.score), colScoreX, ry, 0.88f, rowColor);
+                drawLeftText(bodyFont, "Lvl " + entry.level, colLvlX, ry, 0.88f, rowColor);
+                drawLeftText(bodyFont, formatWeaponLabel(entry.selectedWeapon), colWeaponX, ry, 0.88f,
+                    isSelf ? Color.GOLD : Color.LIGHT_GRAY);
+            }
+        }
+
+        drawCenteredText(bodyFont, "R: Refresh  -  ESC / ENTER: Return",
+            UI_WIDTH / 2f, boxY + 38f, 0.95f, Color.GRAY);
+        batch.end();
+    }
+
+    private String formatWeaponLabel(String weaponName) {
+        if (weaponName == null || weaponName.isBlank()) return "-";
+        return switch (weaponName.trim()) {
+            case "BOW" -> "Bow & Arrows";
+            case "DUAL_BLADES" -> "Dual Blades";
+            case "WAR_AXE" -> "War Axe";
+            default -> weaponName;
+        };
+    }
+
+    private String truncate(String s, int maxLen) {
+        if (s == null) return "-";
+        return (s.length() <= maxLen) ? s : s.substring(0, Math.max(1, maxLen - 3)) + "...";
     }
 
     private void drawCenteredText(BitmapFont f, String text, float cx, float y, float scale, Color color) {

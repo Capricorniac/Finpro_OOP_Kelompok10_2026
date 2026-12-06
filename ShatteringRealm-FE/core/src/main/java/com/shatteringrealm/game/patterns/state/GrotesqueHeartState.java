@@ -17,20 +17,28 @@ import com.shatteringrealm.game.world.levels.GrotesqueHeartWorld;
 // level 4 state: grotesque flesh corridor and The Heart final boss
 public class GrotesqueHeartState implements LevelState {
     private final Difficulty initialDifficulty;
+    private final Long seedOverride;
     private GrotesqueHeartWorld heartWorld;
     private boolean phase2BannerShown = false;
 
     public GrotesqueHeartState() {
-        this(GameSettings.getInstance().getDifficulty());
+        this(GameSettings.getInstance().getDifficulty(), null);
     }
 
     public GrotesqueHeartState(Difficulty difficulty) {
+        this(difficulty, null);
+    }
+
+    public GrotesqueHeartState(Difficulty difficulty, Long seedOverride) {
         this.initialDifficulty = (difficulty != null) ? difficulty : Difficulty.NORMAL;
+        this.seedOverride = seedOverride;
     }
 
     @Override
     public GameWorld createWorld() {
-        heartWorld = new GrotesqueHeartWorld(initialDifficulty);
+        heartWorld = (seedOverride != null)
+            ? new GrotesqueHeartWorld(initialDifficulty, seedOverride)
+            : new GrotesqueHeartWorld(initialDifficulty);
         return heartWorld;
     }
 
@@ -53,7 +61,7 @@ public class GrotesqueHeartState implements LevelState {
 
     @Override
     public float[] getBossWarpPoint() {
-        return heartWorld != null ? new float[] { 1900f, GrotesqueHeartWorld.FLOOR_Y } : null;
+        return heartWorld != null ? new float[] { heartWorld.getBossArenaMinX() + 40f, GrotesqueHeartWorld.FLOOR_Y } : null;
     }
 
     @Override
@@ -157,7 +165,8 @@ public class GrotesqueHeartState implements LevelState {
 
     @Override
     public String getRunInfoText(GameSettings settings) {
-        return "  -  Level 4  -  " + settings.getDifficulty().getDisplayName();
+        String seedStr = (heartWorld != null) ? "  -  Seed: " + heartWorld.getSeedLabel() : "";
+        return "  -  Level 4  -  " + settings.getDifficulty().getDisplayName() + seedStr;
     }
 
     @Override
